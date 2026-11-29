@@ -547,11 +547,24 @@ button { cursor:pointer; }
 .echo-input-indicator { display:flex; align-items:center; gap:8px; margin-top:15px; color:#988d7b; font-size:11px; position:relative; }
 .echo-input-indicator > span:first-child { width:8px; height:8px; border-radius:50%; background:#c8baa1; }
 .echo-input-indicator.sound > span:first-child { background:#66836b; }
+.echo-pitch-guide { width:min(100%,380px); margin:19px auto 0; position:relative; }
+.echo-pitch-guide-labels { display:flex; justify-content:space-between; align-items:center; color:#927f6d; font-size:10px; font-weight:800; }
+.echo-pitch-guide-labels strong { color:#4f7558; font-size:11px; }
+.echo-pitch-track { height:15px; margin:10px 5px 7px; position:relative; border-radius:99px; background:linear-gradient(90deg,#e7a18c 0%,#efd39e 24%,#c7d9ba 40%,#c7d9ba 60%,#efd39e 76%,#e7a18c 100%); box-shadow:inset 0 1px 3px #3b30251c; }
+.echo-pitch-target-zone { position:absolute; left:15%; right:15%; inset-block:0; border-radius:99px; background:#a8c79d88; }
+.echo-pitch-center-mark { position:absolute; left:50%; top:-3px; width:2px; height:21px; border-radius:2px; background:#486c50; }
+.echo-pitch-needle { position:absolute; top:-8px; width:5px; height:31px; border:1px solid #fff; border-radius:5px; background:#514b91; box-shadow:0 2px 6px #33275b55; transform:translateX(-50%); transition:left .08s linear; }
+.echo-pitch-needle.right { background:#477b52; }
+.echo-pitch-needle.low,.echo-pitch-needle.high { background:#cf684f; }
+.echo-pitch-message { min-height:18px; margin:0; color:#8a7d6b; text-align:center; font-size:12px; font-weight:900; }
+.echo-pitch-message.right { color:#477b52; }
+.echo-pitch-message.low,.echo-pitch-message.high { color:#b65a43; }
 .echo-actions { display:flex; gap:9px; flex-wrap:wrap; justify-content:center; margin-top:25px; position:relative; }
 .echo-actions .button { min-width:135px; }
 .echo-rule { display:flex; align-items:center; gap:10px; width:100%; max-width:380px; margin-top:27px; color:#a09583; font:9px var(--app-font-mono); letter-spacing:.5px; text-transform:uppercase; position:relative; }
 .echo-rule:before,.echo-rule:after { content:""; height:1px; flex:1; background:#e6ddcf; }
 .echo-settings { padding:25px 23px; }
+.echo-instrument-select { max-width:none; margin:0 0 18px; }
 .echo-settings-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .echo-settings-heading h2 { font:500 24px var(--app-font-serif); margin:6px 0 0; color:#3e392f; }
 .echo-settings > p { color:#857b6b; font-size:12px; line-height:1.55; margin:12px 0 19px; }

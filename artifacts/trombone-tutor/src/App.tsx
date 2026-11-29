@@ -99,7 +99,7 @@ function App() {
  const [location]=useLocation();
   const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
    const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
-   const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} t={t}/>;
+   const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t}/>;
  return <div className="app-shell pitch-only-shell">
   <main className="main-area">
          <header className="topbar pitch-only-topbar"><Brand t={t}/><nav className="mode-tabs" aria-label={t('modes')}><Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link><Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link><Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link></nav><label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label></header>
