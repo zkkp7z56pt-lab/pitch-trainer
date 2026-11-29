@@ -1356,6 +1356,11 @@ button { cursor:pointer; }
 .composer-octave-picker button { min-width: 48px; min-height: 42px; padding: 6px 10px; border: 1px solid #d8d4e8; border-radius: 12px; color: #58536f; background: #fff; font: 900 12px 'Nunito',sans-serif; }
 .composer-octave-picker button.active { border-color: #665bb2; color: #fff; background: #665bb2; }
 .composer-song-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.composer-bars-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:#514b91; font-size:12px; }
+.composer-bars-controls > strong { margin-right:auto; }
+.composer-bars { display:grid; gap:14px; }
+.composer-bar { display:grid; gap:9px; padding:12px; border:2px solid #ddd8f0; border-radius:16px; background:#faf9ff; }
+.composer-bar .composer-section-title strong { font-size:14px; }
 .composer-slot {
   position: relative;
   display: grid;

@@ -1,6 +1,7 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { Music2, Play, Square, Trash2 } from 'lucide-react';
 import type { Translate } from '@/lib/locales';
+import {MAX_BARS,SLOTS_PER_BAR,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
 
 type InstrumentMode = 'trombone'|'trumpet'|'euphonium'|'horn';
 type Accidental = 'natural'|'sharp'|'flat';
@@ -16,11 +17,12 @@ type DragState = {
   active:boolean;
 };
 
-const SLOT_COUNT = 8;
+const SLOT_COUNT = SLOTS_PER_BAR;
 const NOTE_NAMES = ['Do','Re','Mi','Fa','Sol','La','Si','Do'];
 const DEGREES = [0,2,4,5,7,9,11,12];
 const NOTE_COLOR_BY_PC: Record<number,number> = {0:0,2:2,4:4,5:5,7:7,9:9,11:11};
 const NOTES_KEY = 'trombone-composer-notes';
+const BARS_KEY = 'trombone-composer-bars';
 const TEMPO_KEY = 'trombone-composer-tempo';
 const VOLUME_KEY = 'trombone-composer-volume';
 const TIME_SIGNATURE_KEY = 'trombone-composer-time-signature';
@@ -52,10 +54,11 @@ function durationInBeats(duration:Duration|undefined) {
 
 function loadSong(): (ComposerEvent|null)[] {
   try {
-    const saved = localStorage.getItem(NOTES_KEY);
+    const savedBars=localStorage.getItem(BARS_KEY);
+    const saved = savedBars??localStorage.getItem(NOTES_KEY);
     const items = saved ? JSON.parse(saved) : null;
-    if (!Array.isArray(items) || items.length !== SLOT_COUNT) return emptySong();
-    return items.map(item => {
+    if (!Array.isArray(items) || !items.length || items.length>MAX_BARS*SLOTS_PER_BAR || items.length%SLOTS_PER_BAR!==0) return emptySong();
+    const parsed: (ComposerEvent|null)[]=items.map(item => {
       if (item === null) return null;
       if (typeof item === 'number') {
         return {pitch:item,accidental:'natural',duration:'quarter',rest:false};
@@ -74,6 +77,8 @@ function loadSong(): (ComposerEvent|null)[] {
       };
       return null;
     });
+    const meter=loadTimeSignature();
+    return savedBars?parsed:packBars(parsed,meter);
   } catch {
     // Keep a clean, editable song if saved browser data is invalid.
   }
@@ -182,26 +187,23 @@ function ComposerStaff({song,clef,timeSignature,t}:{song:(ComposerEvent|null)[];
   const bottomStep = staffStep(bottomMidi);
   const topStep = bottomStep + 8;
   const lines = [48,60,72,84,96];
-  const beatsBefore=(index:number)=>song.slice(0,index).reduce((beats,item)=>beats+durationInBeats(item?.duration),0);
+  const barStarts=Array.from({length:song.length/SLOTS_PER_BAR},(_,bar)=>bar*SLOTS_PER_BAR);
   return (
     <div className="composer-staves" aria-label={t(clef==='bass'?'bassStaffSong':'trebleStaffSong')}>
-      {[0,4].map(start => (
-        <svg key={start} className="composer-staff" viewBox="0 0 560 132" role="img" aria-label={t(clef==='bass'?'bassStaffMeasures':'trebleStaffMeasures',{first:start+1,last:start+4})}>
+      {barStarts.map(start => (
+        <svg key={start} className="composer-staff" viewBox="0 0 560 132" role="img" aria-label={t('composerBar',{number:start/SLOTS_PER_BAR+1})}>
           {lines.map(y=><line key={y} x1="24" y1={y} x2="544" y2={y} stroke="#817b91" strokeWidth="1.4"/>)}
           <text x="31" y="88" className="composer-clef">{clef === 'bass' ? '𝄢' : '𝄞'}</text>
           <text x="91" y="57" textAnchor="middle" className="composer-time-signature">{timeSignature}</text>
           <text x="91" y="81" textAnchor="middle" className="composer-time-signature">4</text>
-          {Array.from({length:4},(_,localBoundary)=>localBoundary+1).map(localBoundary=>{
-            const globalIndex=start+localBoundary;
-            if(globalIndex>song.length||beatsBefore(globalIndex)%timeSignature!==0)return null;
-            const x=158+localBoundary*96-48;
-            return <line key={`bar-${localBoundary}`} x1={x} y1="42" x2={x} y2="102" className="composer-barline"/>;
-          })}
-          {[0,1,2,3].map(localIndex => {
+          <text x="28" y="22" className="composer-staff-index">{t('composerBar',{number:start/SLOTS_PER_BAR+1})}</text>
+          <line x1="540" y1="42" x2="540" y2="102" className="composer-barline"/>
+          {Array.from({length:SLOTS_PER_BAR},(_,index)=>index).map(localIndex => {
             const index = start + localIndex;
             const item = song[index];
-            const x = 158 + localIndex*96;
-            if (!item) return <g key={index}><text x={x} y="119" textAnchor="middle" className="composer-staff-index">{index+1}</text><text x={x} y="79" textAnchor="middle" className="composer-staff-empty">·</text></g>;
+            const beat=song.slice(start,index).reduce((sum,note)=>sum+(note?durationInBeats(note.duration):0),0);
+            const x = 138 + beat/timeSignature*370;
+            if (!item) return null;
             if (item.rest || item.pitch === null) {
               return <g key={index}>
                 <text x={x} y="119" textAnchor="middle" className="composer-staff-index">{index+1}</text>
@@ -269,7 +271,7 @@ export default function ComposerMode({
   const clef = instrument === 'trombone' ? 'bass' : 'treble';
   const selected = selectedSlot === null ? null : song[selectedSlot];
 
-  useEffect(()=>{try{localStorage.setItem(NOTES_KEY,JSON.stringify(song));}catch{/* Keep editing this session. */}},[song]);
+  useEffect(()=>{try{localStorage.setItem(BARS_KEY,JSON.stringify(song));}catch{/* Keep editing this session. */}},[song]);
   useEffect(()=>{try{localStorage.setItem(TEMPO_KEY,String(tempo));}catch{/* Keep tempo this session. */}},[tempo]);
   useEffect(()=>{try{localStorage.setItem(VOLUME_KEY,String(volume));}catch{/* Keep volume this session. */}},[volume]);
   useEffect(()=>{try{localStorage.setItem(TIME_SIGNATURE_KEY,String(timeSignature));}catch{/* Keep meter this session. */}},[timeSignature]);
@@ -327,7 +329,13 @@ export default function ComposerMode({
     dragRef.current = null;
     dragPointerYRef.current=null;
     if(autoScrollFrameRef.current!==undefined){window.cancelAnimationFrame(autoScrollFrameRef.current);autoScrollFrameRef.current=undefined;}
-    if (drag.active && index !== null && index >= 0 && index < SLOT_COUNT) {
+    if (drag.active && index !== null && index >= 0 && index < song.length) {
+      const candidate=[...song];
+      if(drag.fromIndex===null)candidate[index]=drag.event;
+      else [candidate[index],candidate[drag.fromIndex]]=[candidate[drag.fromIndex],candidate[index]];
+      const fits=Array.from({length:candidate.length/SLOTS_PER_BAR},(_,bar)=>usedBeats(candidate.slice(bar*SLOTS_PER_BAR,(bar+1)*SLOTS_PER_BAR))<=timeSignature).every(Boolean);
+      if(!fits){notify(t('composerBarFull'));setDragPreview(null);setDropSlot(null);return;}
+      stop();
       if (drag.fromIndex === null) {
         setSong(current=>current.map((item,slot)=>slot===index?drag.event:item));
       } else if (drag.fromIndex !== index) {
@@ -355,22 +363,24 @@ export default function ComposerMode({
       return;
     }
     const session=++playSessionRef.current;
+    const steps=playbackSteps(song,timeSignature);
     const millisecondsPerBeat=60000/tempo;
     let index=0;
     const playNext=()=>{
       if (session!==playSessionRef.current) return;
-      if (index>=SLOT_COUNT) {
+      if (index>=steps.length) {
         timerRef.current=undefined;
         return;
       }
-      const currentIndex=index++;
-      const item=song[currentIndex];
+      const step=steps[index++];
+      const currentIndex=step.index;
+      const item=step.item;
       const duration=durationInBeats(item?.duration);
       setPlayingSlot(currentIndex);
       timerRef.current=window.setTimeout(playNext,millisecondsPerBeat*duration);
     };
     try {
-      const audioUrl=URL.createObjectURL(createMelodyWav(song,tempo,referenceA4,instrument,volume,timeSignature));
+      const audioUrl=URL.createObjectURL(createMelodyWav(steps.map(step=>step.item),tempo,referenceA4,instrument,volume,timeSignature));
       const audio=new Audio();
       audio.preload='auto';
       audio.src=audioUrl;
@@ -419,12 +429,22 @@ export default function ComposerMode({
   const addRestEvent=(duration:Duration):ComposerEvent=>({pitch:null,accidental:'natural',duration,rest:true});
   const updateSelected=(change:Partial<ComposerEvent>)=>{
     if(selectedSlot===null)return;
+    const start=Math.floor(selectedSlot/SLOTS_PER_BAR)*SLOTS_PER_BAR;
+    const candidate=song.slice(start,start+SLOTS_PER_BAR).map((item,index)=>start+index===selectedSlot&&item?{...item,...change}:item);
+    if(usedBeats(candidate)>timeSignature){notify(t('composerBarFull'));return;}
+    stop();
     setSong(current=>current.map((item,index)=>index===selectedSlot&&item?{...item,...change}:item));
   };
   const removeSelected=()=>{
     if(selectedSlot===null||!song[selectedSlot])return;
-    setSong(current=>current.map((item,index)=>index===selectedSlot?null:item));
+    stop();setSong(current=>current.map((item,index)=>index===selectedSlot?null:item));
     setSelectedSlot(null);
+  };
+  const changeMeter=(meter:TimeSignature)=>{
+    // Reflow notes rather than dropping them when a shorter meter is selected.
+    const packed=packBars(song,meter);
+    if(packed.length>MAX_BARS*SLOTS_PER_BAR){notify(t('composerTooLong'));return;}
+    stop();setSong(packed);setSelectedSlot(null);setTimeSignature(meter);
   };
 
   return (
@@ -447,6 +467,11 @@ export default function ComposerMode({
         </div>
 
         <div className="composer-section-title"><strong>{t('yourStaff')}</strong><span>{t(clef==='bass'?'bassClef':'trebleClef')}</span></div>
+        <div className="composer-bars-controls">
+          <strong>{t('composerBarCount',{count:song.length/SLOTS_PER_BAR})}</strong>
+          <button type="button" className="button" disabled={song.length>=MAX_BARS*SLOTS_PER_BAR} onClick={()=>{stop();setSong(current=>[...current,...emptySong()])}} data-testid="button-add-bar">{t('composerAddBar')}</button>
+          <button type="button" className="button" disabled={song.length<=SLOTS_PER_BAR||song.slice(-SLOTS_PER_BAR).some(Boolean)} onClick={()=>{stop();setSong(current=>current.slice(0,-SLOTS_PER_BAR));setSelectedSlot(null)}} data-testid="button-remove-bar">{t('composerRemoveBar')}</button>
+        </div>
         <ComposerStaff song={song} clef={clef} timeSignature={timeSignature} t={t}/>
 
         <div className="composer-actions">
@@ -455,8 +480,13 @@ export default function ComposerMode({
         </div>
 
         <div className="composer-section-title"><strong>{t('yourSong')}</strong><span>{t('moveOrReplace')}</span></div>
-        <div className="composer-song-grid" aria-label={t('yourSong')}>
-          {song.map((item,index)=>(
+        <div className="composer-bars" aria-label={t('yourSong')}>
+        {Array.from({length:song.length/SLOTS_PER_BAR},(_,bar)=><section className="composer-bar" key={bar} aria-label={t('composerBar',{number:bar+1})}>
+          <div className="composer-section-title"><strong>{t('composerBar',{number:bar+1})}</strong><span>{usedBeats(song.slice(bar*SLOTS_PER_BAR,(bar+1)*SLOTS_PER_BAR))} / {timeSignature}</span></div>
+          <div className="composer-song-grid">
+          {song.slice(bar*SLOTS_PER_BAR,(bar+1)*SLOTS_PER_BAR).map((item,localIndex)=>{
+            const index=bar*SLOTS_PER_BAR+localIndex;
+            return (
             <button
               key={index}
               type="button"
@@ -473,7 +503,9 @@ export default function ComposerMode({
               <strong>{item?(item.rest?t('rest'):`${noteName(item.pitch as number)}${item.accidental==='natural'?'':accidentalMark(item.accidental)}`):t('drop')}</strong>
               {item&&<span className="composer-slot-duration">{item.duration==='half'?'½':item.duration==='eighth'?'⅛':'¼'}</span>}
             </button>
-          ))}
+          )})}
+          </div>
+        </section>)}
         </div>
 
         <div className="composer-palette-heading"><strong>{t('pickNoteBlock')}</strong><span>{t('dragNoteToSpace')}</span></div>
@@ -522,7 +554,7 @@ export default function ComposerMode({
           </div>
           <div className="composer-setting">
             <label htmlFor="composer-time-signature"><strong>{t('timeSignature')}</strong></label>
-            <select id="composer-time-signature" value={timeSignature} onChange={event=>setTimeSignature(Number(event.target.value) as TimeSignature)} aria-label={t('timeSignature')} data-testid="select-composer-time-signature">
+            <select id="composer-time-signature" value={timeSignature} onChange={event=>changeMeter(Number(event.target.value) as TimeSignature)} aria-label={t('timeSignature')} data-testid="select-composer-time-signature">
               <option value={2}>2/4</option><option value={3}>3/4</option><option value={4}>4/4</option>
             </select>
             <small>{t('countInInfo',{beats:timeSignature})}</small>
