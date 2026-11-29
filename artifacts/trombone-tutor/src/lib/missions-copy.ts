@@ -10,7 +10,7 @@ type Copy={
   missionsDone:(d:number,t:number)=>string;
   missionsHeading:string;missionsNote:string;
   howTo:string;done:string;todo:string;progressLabel:(title:string,v:number,t:number)=>string;
-  open:{pitch:string;composer:string;echo:string};
+  open:{pitch:string;composer:string;echo:string;rhythm:string};
   openLabel:(title:string)=>string;
   medalsHeading:string;medalsNote:string;unlocked:string;locked:string;
   requirement:(n:number)=>string;medalLabel:(name:string,state:string,req:string)=>string;
@@ -27,7 +27,7 @@ const en:Copy={
   missionsDone:(d,t)=>`${d} of ${t} mission types completed at least once`,
   missionsHeading:'Your missions',missionsNote:'Every completed level unlocks a harder goal and a bigger XP reward.',
   howTo:'How to do it',done:'Done',todo:'Not yet',progressLabel:(t,v,n)=>`${t}: ${v} of ${n}`,
-  open:{pitch:'Open Pitch Trainer',composer:'Open Composer',echo:'Open Echo'},
+  open:{pitch:'Open Pitch Trainer',composer:'Open Composer',echo:'Open Echo',rhythm:'Open Rhythm Rocket'},
   openLabel:t=>`Start mission: ${t}`,
   medalsHeading:'Medals',medalsNote:'Finish missions to unlock medals.',unlocked:'Unlocked',locked:'Locked',
   requirement:n=>n===1?'Finish 1 mission':`Finish ${n} missions`,medalLabel:(m,s,r)=>`${m} medal, ${s}. ${r}.`,
@@ -43,6 +43,7 @@ const en:Copy={
     'first-echo':{title:'First echo',unit:'phrases',steps:['Open Echo and listen to the short tune.','Play the same notes back on your instrument.','Get one tune right.']},
     'three-echoes':{title:'Three echoes',unit:'phrases',steps:['Open Echo.','Listen, then play each tune back.','Get three tunes right. They can be on different days.']},
     'one-minute':{title:'One minute of music',unit:'seconds',steps:['Play in Pitch Trainer with the microphone on.','All your playing time adds up, even across days.','Reach 60 seconds of playing.']},
+    'rhythm-rocket':{title:'Rhythm Rocket',unit:'flights',steps:['Open Rhythm Rocket.','Choose the microphone or tap mode.','Finish a rhythm flight with at least 60% timing.']},
   },
   medals:{'first-step':'First step','rising-star':'Rising star','music-hero':'Music hero','all-rounder':'All-rounder'},
 };
@@ -55,7 +56,7 @@ const fr:Copy={
   missionsDone:(d,t)=>`${d} types de missions sur ${t} réussis au moins une fois`,
   missionsHeading:'Tes missions',missionsNote:'Chaque niveau réussi débloque un objectif plus difficile et davantage de XP.',
   howTo:'Comment faire',done:'Réussie',todo:'Pas encore',progressLabel:(t,v,n)=>`${t} : ${v} sur ${n}`,
-  open:{pitch:'Ouvrir Pitch Trainer',composer:'Ouvrir le compositeur',echo:'Ouvrir Écho'},
+  open:{pitch:'Ouvrir Pitch Trainer',composer:'Ouvrir le compositeur',echo:'Ouvrir Écho',rhythm:'Ouvrir Rhythm Rocket'},
   openLabel:t=>`Commencer la mission : ${t}`,
   medalsHeading:'Médailles',medalsNote:'Réussis des missions pour débloquer des médailles.',unlocked:'Débloquée',locked:'Verrouillée',
   requirement:n=>n===1?'Réussir 1 mission':`Réussir ${n} missions`,medalLabel:(m,s,r)=>`Médaille ${m}, ${s}. ${r}.`,
@@ -71,6 +72,7 @@ const fr:Copy={
     'first-echo':{title:'Premier écho',unit:'phrases',steps:['Ouvre Écho et écoute le petit air.','Rejoue les mêmes notes sur ton instrument.','Réussis un air.']},
     'three-echoes':{title:'Trois échos',unit:'phrases',steps:['Ouvre Écho.','Écoute, puis rejoue chaque air.','Réussis trois airs. Tu peux le faire sur plusieurs jours.']},
     'one-minute':{title:'Une minute de musique',unit:'secondes',steps:['Joue dans Pitch Trainer avec le micro allumé.','Tout ton temps de jeu s’additionne, même sur plusieurs jours.','Atteins 60 secondes de jeu.']},
+    'rhythm-rocket':{title:'Fusée rythmique',unit:'vols',steps:['Ouvre Rhythm Rocket.','Choisis le micro ou le mode tap.','Termine un vol rythmique avec au moins 60 % de précision.']},
   },
   medals:{'first-step':'Premier pas','rising-star':'Étoile montante','music-hero':'Héros de la musique','all-rounder':'Champion complet'},
 };
@@ -83,7 +85,7 @@ const de:Copy={
   missionsDone:(d,t)=>`${d} von ${t} Missionsarten mindestens einmal geschafft`,
   missionsHeading:'Deine Missionen',missionsNote:'Jedes abgeschlossene Level schaltet ein schwierigeres Ziel und mehr XP frei.',
   howTo:'So geht’s',done:'Geschafft',todo:'Noch nicht',progressLabel:(t,v,n)=>`${t}: ${v} von ${n}`,
-  open:{pitch:'Pitch Trainer öffnen',composer:'Komponist öffnen',echo:'Echo öffnen'},
+  open:{pitch:'Pitch Trainer öffnen',composer:'Komponist öffnen',echo:'Echo öffnen',rhythm:'Rhythm Rocket öffnen'},
   openLabel:t=>`Mission starten: ${t}`,
   medalsHeading:'Medaillen',medalsNote:'Schaffe Missionen, um Medaillen freizuschalten.',unlocked:'Freigeschaltet',locked:'Gesperrt',
   requirement:n=>n===1?'1 Mission schaffen':`${n} Missionen schaffen`,medalLabel:(m,s,r)=>`Medaille ${m}, ${s}. ${r}.`,
@@ -99,19 +101,20 @@ const de:Copy={
     'first-echo':{title:'Erstes Echo',unit:'Melodien',steps:['Öffne Echo und höre dir die kurze Melodie an.','Spiele dieselben Töne auf deinem Instrument nach.','Schaffe eine Melodie richtig.']},
     'three-echoes':{title:'Drei Echos',unit:'Melodien',steps:['Öffne Echo.','Höre zu und spiele jede Melodie nach.','Schaffe drei Melodien. Das darf auch an verschiedenen Tagen sein.']},
     'one-minute':{title:'Eine Minute Musik',unit:'Sekunden',steps:['Spiele in Pitch Trainer mit eingeschaltetem Mikrofon.','Deine ganze Spielzeit zählt zusammen, auch über mehrere Tage.','Erreiche 60 Sekunden Spielzeit.']},
+    'rhythm-rocket':{title:'Rhythmus-Rakete',unit:'Flüge',steps:['Öffne Rhythm Rocket.','Wähle Mikrofon oder Tippmodus.','Schließe einen Rhythmusflug mit mindestens 60 % Timing ab.']},
   },
   medals:{'first-step':'Erster Schritt','rising-star':'Aufsteigender Stern','music-hero':'Musikheld','all-rounder':'Alleskönner'},
 };
 
 const lb:Copy={
   eyebrow:'Mini-Missiounen',title:'Kleng Schrëtt, grouss Téin',
-  intro:'All Missioun ass eng kuerz Übung. Spill einfach wéi ëmmer: D’Missioun ass vu selwer fäerdeg, wann s du se packs. Huel der Zäit, et gëtt keng Auer.',
+  intro:"All Missioun ass eng kuerz Übung. Spill einfach wéi ëmmer: D'Missioun ass ferdeg, wanns du se packs. Huel der Zäit, et gëtt keng Auer.",
   level:'Level',xp:'XP',toNext:n=>`Nach ${n} XP bis bei den nächste Level`,levelProgress:'Fortschrëtt bis bei den nächste Level',
   allComplete:'Super! All Missioune si gepackt.',
   missionsDone:(d,t)=>`${d} vun ${t} Missiounszorten op d’mannst eemol gepackt`,
   missionsHeading:'Deng Missiounen',missionsNote:'All gepackten Niveau schalt e méi schwéiert Zil a méi XP fräi.',
   howTo:'Esou geet et',done:'Gepackt',todo:'Nach net',progressLabel:(t,v,n)=>`${t}: ${v} vun ${n}`,
-  open:{pitch:'Pitch Trainer opmaachen',composer:'Komponist opmaachen',echo:'Echo opmaachen'},
+   open:{pitch:'Toun trainer opmaachen',composer:'Komponist opmaachen',echo:'Echo opmaachen',rhythm:'Rhythm Rocket opmaachen'},
   openLabel:t=>`Missioun ufänken: ${t}`,
   medalsHeading:'Medaillen',medalsNote:'Pack Missiounen, fir Medaillen fräizeschalten.',unlocked:'Fräigeschalt',locked:'Gespaart',
   requirement:n=>n===1?'1 Missioun packen':`${n} Missioune packen`,medalLabel:(m,s,r)=>`Medail ${m}, ${s}. ${r}.`,
@@ -119,14 +122,15 @@ const lb:Copy={
   saveOn:'Deng XP a Medaillen ginn nëmmen op dësem Apparat an dësem Browser gespäichert. Op engem aneren Apparat oder Browser fänks du nei un.',
   saveOff:'Späicheren ass grad net méiglech. Däi Fortschrëtt geet verluer, wann s du d’Säit zoumaachs oder nei lues. Privat Surfen kann de Grond sinn.',
   missions:{
-    'first-sound':{title:'Éischten Toun',unit:'Sekonnen',steps:['Maach Pitch Trainer op an dréck op de Mikro-Knäppchen.','Spill iergendeen Toun op dengem Instrument.','Spill weider, bis s du am Ganzen 5 Sekonne gespillt hues.']},
-    'steady-tone':{title:'Rouegen Toun',unit:'Sekonnen',steps:['Wiel am Pitch Trainer en Zilltoun.','Spill dësen Toun an hal e schéi roueg.','Bleif 3 Sekonne laang propper, ouni opzehalen.']},
-    'three-notes':{title:'Dräi Téin',unit:'Téin',steps:['Wiel am Pitch Trainer en Toun, deen s du spille kanns.','Spill e 1 Sekonn laang propper.','Maach datselwecht mat zwee aneren Téin, zum Beispill do, re a mi.']},
+     'first-sound':{title:'Éischten Toun',unit:'Sekonnen',steps:['Maach Toun trainer op an dréck op de Mikro-Knäppchen.','Spill iergendeen Toun op dengem Instrument.','Spill weider, bis s du am Ganzen 5 Sekonne gespillt hues.']},
+     'steady-tone':{title:'Rouegen Toun',unit:'Sekonnen',steps:['Wiel am Toun trainer en Zilltoun.','Spill dësen Toun an hal e schéi roueg.','Bleif 3 Sekonne laang propper, ouni opzehalen.']},
+     'three-notes':{title:'Dräi Téin',unit:'Téin',steps:['Wiel am Toun trainer en Toun, deen s du spille kanns.','Spill e 1 Sekonn laang propper.','Maach datselwecht mat zwee aneren Téin, zum Beispill do, re a mi.']},
     'first-melody':{title:'Éischt Melodie',unit:'Téin',steps:['Maach de Komponist op.','Setz mindestens 4 Noteblocken an deng Melodie.','Dréck op Ofspillen a lauschter bis zum Schluss.']},
     'two-bars':{title:'Zwee Täkt',unit:'Täkt',steps:['Maach de Komponist op.','Schreif Noten an op d’mannst 2 Täkt.','Dréck op Ofspillen a lauschter bis zum Schluss.']},
     'first-echo':{title:'Éischten Echo',unit:'Melodien',steps:['Maach Echo op a lauschter déi kuerz Melodie.','Spill déiselwecht Téin op dengem Instrument no.','Pack eng Melodie richteg.']},
     'three-echoes':{title:'Dräi Echoen',unit:'Melodien',steps:['Maach Echo op.','Lauschter a spill all Melodie no.','Pack dräi Melodien. Dat dierf och un ënnerschiddlechen Deeg sinn.']},
-    'one-minute':{title:'Eng Minutt Musek',unit:'Sekonnen',steps:['Spill am Pitch Trainer mat ageschaltem Mikro.','Deng ganz Spillzäit zielt zesummen, och iwwer e puer Deeg.','Erreech 60 Sekonne Spillzäit.']},
+      'one-minute':{title:'Eng Minutt Musek',unit:'Sekonnen',steps:['Spill am Toun trainer mat ageschaltem Mikro.','Deng ganz Spillzäit zielt zesummen, och iwwer e puer Deeg.','Erreech 60 Sekonne Spillzäit.']},
+      'rhythm-rocket':{title:'Rhythmus-Rakéit',unit:'Flich',steps:['Maach Rhythm Rocket op.','Wiel de Mikro oder de Tipp-Modus.','Pack e Rhythmusfluch mat op d’mannst 60 % Timing.']},
   },
   medals:{'first-step':'Éischte Schrëtt','rising-star':'Opgoende Stär','music-hero':'Museksheld','all-rounder':'Alleskenner'},
 };

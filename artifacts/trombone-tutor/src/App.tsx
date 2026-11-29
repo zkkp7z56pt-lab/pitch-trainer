@@ -4,17 +4,16 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Link, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
-import { Activity, ArrowRight, AudioLines, BookOpen, Check, CircleHelp, Disc3, Home, Library, ListMusic, Mic, MicOff, Minus, Music2, Play, Plus, RotateCcw, Settings as SettingsIcon, Share2, Square, Target, Trash2, Volume2, X } from 'lucide-react';
+import { Activity, ArrowRight, AudioLines, BookOpen, Check, CircleHelp, Disc3, Home, Library, ListMusic, Mic, MicOff, Minus, Music2, Play, Plus, Rocket, RotateCcw, Settings as SettingsIcon, Share2, Square, Target, Trash2, Volume2, X } from 'lucide-react';
 import ComposerMode from '@/components/composer-mode';
 import EchoMode from '@/components/echo-mode';
 import MiniMissions from '@/components/mini-missions';
-import PracticeTips from '@/components/practice-tips';
-import GuidedPractice from '@/components/guided-practice';
+import RhythmRocketMode from '@/components/rhythm-rocket-mode';
 import '@/components/learning-navigation.css';
 import {recordReward,useRewards} from '@/hooks/use-rewards';
 import {levelFor,PitchRewardTracker,totalXp} from '@/lib/reward-model';
 import {studentRankForLevel} from '@/lib/student-ranks';
-import {AudioAttempt} from '@/lib/guided-practice';
+import {AudioAttempt} from '@/lib/audio-attempt';
 import { autoCorrelate } from '@/lib/pitch-detection';
 import { getTranslator, isLanguageCode, LANGUAGE_OPTIONS, type LanguageCode, type Translate } from '@/lib/locales';
 
@@ -121,31 +120,25 @@ function App() {
   const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
    const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
    const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t}/>;
+    const rhythm=<RhythmRocketMode t={t}/>;
  return <div className="app-shell pitch-only-shell">
   <main className="main-area">
    <header className="topbar pitch-only-topbar">
      <Brand t={t}/>
-     <nav className="mode-tabs mission-enabled-tabs practice-enabled-tabs" aria-label={t('modes')}>
+     <nav className="mode-tabs mission-enabled-tabs" aria-label={t('modes')}>
        <Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link>
        <Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link>
        <Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link>
-       <Link href="/missions" className={`mode-tab ${location==='/missions'?'active':''}`} data-testid="link-mode-missions"><Target size={16}/> {t('miniMissions')} <small title={t('levelLabel',{level:studentLevel})} data-testid="text-nav-rank">{studentRank}</small></Link>
-       <Link href="/tips" className={`mode-tab ${location==='/tips'||location==='/practice'?'active':''}`} data-testid="link-mode-tips"><BookOpen size={16}/> {t('practiceTips')}</Link>
+        <Link href="/rhythm" className={`mode-tab ${location==='/rhythm'?'active':''}`} data-testid="link-mode-rhythm"><Rocket size={16}/> {t('rhythmMode')}</Link>
+        <Link href="/missions" className={`mode-tab ${location==='/missions'?'active':''}`} data-testid="link-mode-missions"><Target size={16}/> {t('miniMissions')} <span className="missions-beta-badge" data-testid="badge-missions-beta">{t('echoBeta')}</span><small title={t('levelLabel',{level:studentLevel})} data-testid="text-nav-rank">{studentRank}</small></Link>
      </nav>
      <label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label>
    </header>
    <Switch>
      <Route path="/composer">{composer}</Route>
       <Route path="/echo">{echo}</Route>
+       <Route path="/rhythm">{rhythm}</Route>
       <Route path="/missions"><MiniMissions language={language} t={t}/></Route>
-      <Route path="/tips"><PracticeTips language={language} t={t}/></Route>
-      <Route path="/practice">
-        <GuidedPractice language={language} renderTool={(step,onGoalReached)=>{
-          if(step==='warmup')return <PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify} onGoalReached={onGoalReached}/>;
-          if(step==='echo')return <EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} onGoalReached={onGoalReached}/>;
-          return <ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify} onGoalReached={onGoalReached}/>;
-        }}/>
-      </Route>
     <Route path="/">{pitchTrainer}</Route>
     <Route path="/pitch">{pitchTrainer}</Route>
     <Route>{pitchTrainer}</Route>
@@ -203,9 +196,8 @@ function ReadingPage({settings,record,notify}:{settings:UserSettings;record:(s:P
   </div>
  </div>;
 }
-function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,notify,onGoalReached}:{settings:UserSettings;setReferenceA4:(referenceA4:number)=>void;instrument:InstrumentMode;setInstrument:(mode:InstrumentMode)=>void;t:Translate;record:(s:Partial<PracticeSession>)=>void;notify:(s:string)=>void;onGoalReached?:()=>void}) {
+function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,notify}:{settings:UserSettings;setReferenceA4:(referenceA4:number)=>void;instrument:InstrumentMode;setInstrument:(mode:InstrumentMode)=>void;t:Translate;record:(s:Partial<PracticeSession>)=>void;notify:(s:string)=>void}) {
  const rewardTrackerRef=useRef(new PitchRewardTracker());
- const goalRef=useRef(onGoalReached);goalRef.current=onGoalReached;
  const microphoneAttempt=useRef(new AudioAttempt());
  const referenceAttempt=useRef(new AudioAttempt());
  const pendingReference=useRef<AudioContext|null>(null);
@@ -285,7 +277,6 @@ function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,no
          const error=1200*Math.log2(f/freqFor(targetRef.current,referenceA4Ref.current));
           rewardTrackerRef.current.sample(now,heldToneRef.current?null:String(targetRef.current),Math.abs(error)<=25,event=>{
             recordReward(event);
-            if(event.kind==='pitch'&&event.steadySeconds>=3)goalRef.current?.();
           });
         const smoothed=smoothedCentsRef.current+(error-smoothedCentsRef.current)*.22;
         smoothedCentsRef.current=smoothed;setNeedleCents(smoothed);

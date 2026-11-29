@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Headphones, Mic, MicOff, Play, RotateCcw, Volume2 } from 'lucide-react';
 import { autoCorrelate } from '@/lib/pitch-detection';
 import type { Translate } from '@/lib/locales';
-import {AudioAttempt} from '@/lib/guided-practice';
+import {AudioAttempt} from '@/lib/audio-attempt';
 
 type InstrumentMode='trombone'|'trumpet'|'euphonium'|'horn';
 type NoteOption={enabled:boolean;octave:number};
@@ -82,8 +82,7 @@ function EchoStaffNote({pitchClass,octave,clef}:{pitchClass:number;octave:number
   </svg>;
 }
 
-export default function EchoMode({instrument,setInstrument,referenceA4,t,onGoalReached}:{instrument:InstrumentMode;setInstrument:(instrument:InstrumentMode)=>void;referenceA4:number;t:Translate;onGoalReached?:()=>void}) {
-  const goalRef=useRef(onGoalReached);goalRef.current=onGoalReached;
+export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instrument:InstrumentMode;setInstrument:(instrument:InstrumentMode)=>void;referenceA4:number;t:Translate}) {
   const audioAttempt=useRef(new AudioAttempt());
   const [noteOptions,setNoteOptions]=useState<NoteOption[]>(()=>loadOptions(instrument));
   const [phrase,setPhrase]=useState<EchoNote[]>([]);
@@ -214,7 +213,7 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t,onGoalR
                     setPitchCorrect(false);setPitchCents(null);smoothedCentsRef.current=null;
                     if(next>=phraseRef.current.length){
                        phaseRef.current='complete';
-                      if(!rewardedRoundRef.current){rewardedRoundRef.current=true;recordReward({kind:'echo',notes:phraseRef.current.length});goalRef.current?.()}
+                      if(!rewardedRoundRef.current){rewardedRoundRef.current=true;recordReward({kind:'echo',notes:phraseRef.current.length})}
                       setPhase('complete');setStatus(t('echoSuccess'));
                     }
                     else setStatus(t('echoKeepGoing'));
