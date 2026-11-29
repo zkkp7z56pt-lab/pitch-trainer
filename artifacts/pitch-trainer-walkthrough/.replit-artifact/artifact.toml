@@ -1,0 +1,29 @@
+kind = "video"
+videoAspectRatio = "16:9"
+previewPath = "/pitch-trainer-walkthrough/"
+title = "Pitch Trainer walkthrough"
+description = "An animated introduction to Pitch Trainer, Composer, and Echo for young brass students, for the app’s How it works tab."
+version = "1.0.0"
+id = "artifacts/pitch-trainer-walkthrough"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/pitch-trainer-walkthrough/" ]
+localPort = 23120
+
+[services.development]
+run = "pnpm --filter @workspace/pitch-trainer-walkthrough run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/pitch-trainer-walkthrough", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/pitch-trainer-walkthrough/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23120"
+BASE_PATH = "/pitch-trainer-walkthrough/"

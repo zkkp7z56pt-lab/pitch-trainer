@@ -1,0 +1,9 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "CcoafR27HmLtT6U9c6WEm"
+uri = "file://artifacts/pitch-trainer-walkthrough/public/audio/bg_music.mp3"
+type = "audio"
+title = "background music"
+description = "Generated music: Warm playful chamber jazz-pop instrumental for a children's brass practice app explainer. Muted trumpet and trombone section, upright bass, brushed drums, celeste sparkles, about 100…"
