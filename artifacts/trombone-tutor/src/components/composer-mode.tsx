@@ -1,6 +1,7 @@
-import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
-import { Music2, Play, Square, Trash2 } from 'lucide-react';
-import type { Translate } from '@/lib/locales';
+import { type ChangeEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
+import { Camera, Check, ImagePlus, Music2, Play, ScanLine, Square, Trash2, X } from 'lucide-react';
+import type { Translate, TranslationKey } from '@/lib/locales';
+import { recognizeStaffMelody, type SheetScanResult } from '@/lib/sheet-music-scanner';
 
 type InstrumentMode = 'trombone'|'trumpet'|'euphonium'|'horn';
 type Accidental = 'natural'|'sharp'|'flat';
@@ -256,6 +257,14 @@ export default function ComposerMode({
   const [playingSlot,setPlayingSlot] = useState<number|null>(null);
   const [dragPreview,setDragPreview] = useState<{name:string;x:number;y:number}|null>(null);
   const [dropSlot,setDropSlot] = useState<number|null>(null);
+  const [scanFile,setScanFile] = useState<File|null>(null);
+  const [scanPreviewUrl,setScanPreviewUrl] = useState<string|null>(null);
+  const [scanResult,setScanResult] = useState<SheetScanResult|null>(null);
+  const [scanError,setScanError] = useState<TranslationKey|null>(null);
+  const [scanNotice,setScanNotice] = useState<TranslationKey|null>(null);
+  const [scanBusy,setScanBusy] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement|null>(null);
+  const photoInputRef = useRef<HTMLInputElement|null>(null);
   const dragRef = useRef<DragState|null>(null);
   const dragPointerYRef = useRef<number|null>(null);
   const autoScrollFrameRef = useRef<number|undefined>(undefined);
@@ -273,6 +282,12 @@ export default function ComposerMode({
   useEffect(()=>{try{localStorage.setItem(TEMPO_KEY,String(tempo));}catch{/* Keep tempo this session. */}},[tempo]);
   useEffect(()=>{try{localStorage.setItem(VOLUME_KEY,String(volume));}catch{/* Keep volume this session. */}},[volume]);
   useEffect(()=>{try{localStorage.setItem(TIME_SIGNATURE_KEY,String(timeSignature));}catch{/* Keep meter this session. */}},[timeSignature]);
+  useEffect(()=>{
+    if(!scanFile){setScanPreviewUrl(null);return;}
+    const url=URL.createObjectURL(scanFile);
+    setScanPreviewUrl(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[scanFile]);
   useEffect(()=>()=>{playSessionRef.current+=1;if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);if(autoScrollFrameRef.current!==undefined)window.cancelAnimationFrame(autoScrollFrameRef.current);audioRef.current?.pause();if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);},[]);
 
   const clearAudio=()=>{
@@ -426,6 +441,63 @@ export default function ComposerMode({
     setSong(current=>current.map((item,index)=>index===selectedSlot?null:item));
     setSelectedSlot(null);
   };
+  const selectScanFile=(event:ChangeEvent<HTMLInputElement>)=>{
+    const file=event.target.files?.[0]??null;
+    event.target.value='';
+    if(!file)return;
+    setScanFile(file);
+    setScanResult(null);
+    setScanError(null);
+    setScanNotice(null);
+  };
+  const scanImage=async()=>{
+    if(!scanFile||scanBusy)return;
+    setScanBusy(true);
+    setScanResult(null);
+    setScanError(null);
+    setScanNotice(null);
+    let temporaryUrl:string|null=null;
+    try{
+      temporaryUrl=URL.createObjectURL(scanFile);
+      const image=await new Promise<HTMLImageElement>((resolve,reject)=>{
+        const loadedImage=new Image();
+        loadedImage.onload=()=>resolve(loadedImage);
+        loadedImage.onerror=()=>reject(new Error('image-load-failed'));
+        loadedImage.src=temporaryUrl as string;
+      });
+      const maxSide=1800;
+      const scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      const context=canvas.getContext('2d',{willReadFrequently:true});
+      if(!context)throw new Error('canvas-unavailable');
+      context.drawImage(image,0,0,canvas.width,canvas.height);
+      const result=recognizeStaffMelody(context.getImageData(0,0,canvas.width,canvas.height),clef);
+      setScanResult(result);
+    }catch(error){
+      setScanError(error instanceof Error&&error.message==='no-staff'?'scanNoStaff':'scanNoNotes');
+    }finally{
+      if(temporaryUrl)URL.revokeObjectURL(temporaryUrl);
+      setScanBusy(false);
+    }
+  };
+  const applyScannedNotes=()=>{
+    if(!scanResult)return;
+    stop();
+    const imported:ComposerEvent[]=scanResult.notes.map(note=>({
+      pitch:note.pitch,
+      accidental:note.accidental,
+      duration:note.duration,
+      rest:false,
+    }));
+    setSong([...imported,...Array.from({length:SLOT_COUNT-imported.length},()=>null)]);
+    setSelectedSlot(imported.length?0:null);
+    setScanNotice('scanApplied');
+    setScanResult(null);
+    setScanError(null);
+    setScanFile(null);
+  };
 
   return (
     <div className="composer-page page-wrap">
@@ -437,7 +509,7 @@ export default function ComposerMode({
 
         <div className="composer-instrument">
           <label htmlFor="composer-instrument">{t('instrumentAndClef')}</label>
-          <select id="composer-instrument" value={instrument} onChange={event=>{const next=event.target.value as InstrumentMode;stop();setInstrument(next);setPaletteOctave(next==='trombone'?3:4);}} data-testid="select-composer-instrument">
+          <select id="composer-instrument" value={instrument} onChange={event=>{const next=event.target.value as InstrumentMode;stop();setInstrument(next);setPaletteOctave(next==='trombone'?3:4);setScanResult(null);setScanError(null);}} data-testid="select-composer-instrument">
             <option value="trombone">{t('tromboneBass')}</option>
             <option value="trumpet">{t('trumpetBbTreble')}</option>
             <option value="euphonium">{t('euphoniumBbTreble')}</option>
@@ -445,6 +517,50 @@ export default function ComposerMode({
           </select>
           <small>{instrument==='trombone'?t('soundsAsWritten'):instrument==='trumpet'?t('trumpetSoundsLower'):instrument==='euphonium'?t('euphoniumSoundsLower'):t('hornSoundsLower')}</small>
         </div>
+
+        <section className="composer-scan-panel" aria-labelledby="composer-scan-title">
+          <div className="composer-scan-heading">
+            <div className="composer-scan-icon"><ScanLine size={20}/></div>
+            <div>
+              <h2 id="composer-scan-title">{t('scanSheetTitle')}</h2>
+              <p>{t('scanSheetHint')}</p>
+            </div>
+          </div>
+          <input ref={cameraInputRef} className="composer-scan-file-input" type="file" accept="image/*" capture="environment" onChange={selectScanFile} aria-label={t('takePhoto')} data-testid="input-scan-sheet-camera"/>
+          <input ref={photoInputRef} className="composer-scan-file-input" type="file" accept="image/*" onChange={selectScanFile} aria-label={t('choosePhoto')} data-testid="input-scan-sheet-library"/>
+          <div className="composer-scan-actions">
+            <button type="button" className="composer-scan-button secondary" onClick={()=>cameraInputRef.current?.click()} disabled={scanBusy} data-testid="button-take-sheet-photo"><Camera size={17}/>{t('takePhoto')}</button>
+            <button type="button" className="composer-scan-button secondary" onClick={()=>photoInputRef.current?.click()} disabled={scanBusy} data-testid="button-choose-sheet-photo"><ImagePlus size={17}/>{t('choosePhoto')}</button>
+          </div>
+          <p className="composer-scan-privacy">{t('scanPrivacy')}</p>
+          {scanFile&&<div className="composer-scan-file-row">
+            <span data-testid="text-scan-sheet-filename">{scanFile.name}</span>
+            <button type="button" onClick={()=>{setScanFile(null);setScanResult(null);setScanError(null);setScanNotice(null);}} aria-label={t('scanRemovePhoto')} data-testid="button-remove-sheet-photo"><X size={16}/></button>
+          </div>}
+          {scanPreviewUrl&&<img className="composer-scan-preview" src={scanPreviewUrl} alt={t('scanPhotoPreview')} data-testid="img-sheet-scan-preview"/>}
+          {scanFile&&<button type="button" className="composer-scan-button primary" onClick={scanImage} disabled={scanBusy} data-testid="button-scan-sheet-notes">
+            <ScanLine size={18}/>{scanBusy?t('scanningNotes'):t('scanNotes')}
+          </button>}
+          <p className="composer-scan-caution">{t('scanAccuracyHint')}</p>
+          {scanBusy&&<p className="composer-scan-status" role="status" data-testid="status-scanning-notes">{t('scanningNotes')}</p>}
+          {scanError&&<p className="composer-scan-error" role="alert" data-testid="status-sheet-scan-error">{t(scanError)}</p>}
+          {scanNotice&&<p className="composer-scan-success" role="status" data-testid="status-sheet-scan-success">{t(scanNotice)}</p>}
+          {scanResult&&<div className="composer-scan-review" aria-live="polite" data-testid="panel-sheet-scan-review">
+            <strong>{t('scanFoundNotes',{count:scanResult.notes.length})}</strong>
+            {scanResult.truncated&&<p>{t('scanTooMany',{count:scanResult.detectedCount})}</p>}
+            <div className="composer-scan-notes" aria-label={t('scanRecognizedNotes')}>
+              {scanResult.notes.map((note,index)=><span key={`${note.pitch}-${index}`} data-testid={`chip-scanned-note-${index}`}>
+                {noteName(note.pitch)}{note.accidental==='natural'?'':accidentalMark(note.accidental)}{Math.floor(note.pitch/12)-1}
+                <small>{note.duration==='half'?'½':'¼'}</small>
+              </span>)}
+            </div>
+            <p>{t('scanReplaceWarning')}</p>
+            <div className="composer-scan-review-actions">
+              <button type="button" className="composer-scan-button primary" onClick={applyScannedNotes} data-testid="button-use-scanned-notes"><Check size={17}/>{t('scanApply')}</button>
+              <button type="button" className="composer-scan-button secondary" onClick={()=>{setScanResult(null);setScanError(null);}} data-testid="button-review-another-photo">{t('scanTryAgain')}</button>
+            </div>
+          </div>}
+        </section>
 
         <div className="composer-section-title"><strong>{t('yourStaff')}</strong><span>{t(clef==='bass'?'bassClef':'trebleClef')}</span></div>
         <ComposerStaff song={song} clef={clef} timeSignature={timeSignature} t={t}/>
@@ -501,6 +617,13 @@ export default function ComposerMode({
 
         {selected&&<div className="composer-edit-panel" aria-label={t('editSelection',{item:eventName(selected,t)})}>
           <div className="composer-edit-heading"><strong>{t('editSlot',{number:Number(selectedSlot)+1})}</strong><span>{selected.rest?t('rest'):noteName(selected.pitch as number)}</span></div>
+          {!selected.rest&&<div className="composer-edit-row"><span>{t('noteNameLabel')}</span><div className="composer-choice-group">
+            {NOTE_NAMES.slice(0,7).map((name,degree)=>{
+              const currentOctave=Math.floor((selected.pitch as number)/12)-1;
+              const currentDegree=DEGREES.slice(0,7).indexOf(((selected.pitch as number)%12+12)%12);
+              return <button key={name} type="button" className={currentDegree===degree?'active':''} aria-pressed={currentDegree===degree} onClick={()=>updateSelected({pitch:pitchForDegree(degree,currentOctave)})} data-testid={`button-edit-composer-pitch-${degree}`}>{name}</button>;
+            })}
+          </div></div>}
           {!selected.rest&&<div className="composer-edit-row"><span>{t('accidental')}</span><div className="composer-choice-group">
             {(['natural','sharp','flat'] as Accidental[]).map(accidental=><button key={accidental} type="button" className={selected.accidental===accidental?'active':''} aria-pressed={selected.accidental===accidental} onClick={()=>updateSelected({accidental})}>{accidentalMark(accidental)} <span>{t(accidental)}</span></button>)}
           </div></div>}

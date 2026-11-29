@@ -1347,6 +1347,34 @@ button { cursor:pointer; }
 .composer-instrument label { color: #514b91; font-size: 11px; font-weight: 900; }
 .composer-instrument select { grid-column: 1 / -1; width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid #dcd9f5; border-radius: 12px; color: #514b91; background: #fff; font: 800 14px 'Nunito', sans-serif; }
 .composer-instrument small { color: #737b98; font-size: 10px; font-weight: 700; }
+.composer-scan-panel { display: grid; gap: 9px; padding: 13px; border: 1px solid #e4ddf6; border-radius: 16px; background: linear-gradient(145deg,#fbf9ff,#fffaf3); }
+.composer-scan-heading { display: flex; align-items: center; gap: 10px; }
+.composer-scan-icon { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 14px; color: #514b91; background: #eeecff; }
+.composer-scan-heading h2 { margin: 0; color: #35396e; font: 800 16px/1.1 'Baloo 2',sans-serif; }
+.composer-scan-heading p { margin: 4px 0 0; color: #68718b; font-size: 11px; line-height: 1.4; }
+.composer-scan-file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); clip-path: inset(50%); white-space: nowrap; }
+.composer-scan-actions, .composer-scan-review-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.composer-scan-button { display: inline-flex; min-width: 0; min-height: 44px; flex: 1 1 135px; align-items: center; justify-content: center; gap: 7px; padding: 8px 10px; border: 1px solid #d9d4ef; border-radius: 12px; font: 900 12px 'Nunito',sans-serif; }
+.composer-scan-button.secondary { color: #514b91; background: #fff; }
+.composer-scan-button.primary { border-color: #e47c62; border-bottom-width: 4px; color: #fff; background: #f28b6c; }
+.composer-scan-button:disabled { opacity: .55; }
+.composer-scan-privacy, .composer-scan-caution { margin: 0; color: #77738d; font-size: 10px; font-weight: 700; line-height: 1.45; }
+.composer-scan-privacy::before { content: '• '; color: #54a67d; font-size: 15px; }
+.composer-scan-caution { padding-top: 7px; border-top: 1px solid #eee9f6; }
+.composer-scan-file-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid #e8e3f4; border-radius: 10px; color: #625d83; background: rgba(255,255,255,.8); font-size: 10px; font-weight: 800; }
+.composer-scan-file-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-scan-file-row button { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 9px; color: #625d83; background: #f2effa; }
+.composer-scan-preview { display: block; width: 100%; max-height: 230px; object-fit: contain; border: 1px solid #e6e1f1; border-radius: 12px; background: #fff; }
+.composer-scan-review { display: grid; gap: 8px; padding: 10px; border: 1px solid #d8eadf; border-radius: 13px; background: #f5fff8; }
+.composer-scan-review > strong { color: #347456; font: 900 14px 'Baloo 2',sans-serif; }
+.composer-scan-review > p { margin: 0; color: #726a77; font-size: 10px; font-weight: 700; line-height: 1.4; }
+.composer-scan-notes { display: flex; flex-wrap: wrap; gap: 5px; }
+.composer-scan-notes span { display: grid; min-width: 46px; min-height: 46px; grid-template-rows: 1fr auto; place-items: center; padding: 4px 7px; border: 1px solid #c9c2e6; border-radius: 11px; color: #514b91; background: #eeecff; font: 900 12px 'Baloo 2',sans-serif; }
+.composer-scan-notes span small { color: #77738d; font: 800 9px 'Nunito',sans-serif; }
+.composer-scan-error, .composer-scan-success, .composer-scan-status { margin: 0; padding: 9px 10px; border-radius: 10px; font-size: 11px; font-weight: 800; line-height: 1.45; }
+.composer-scan-error { color: #8c3f3a; background: #fff0ed; }
+.composer-scan-success { color: #347456; background: #edf9f1; }
+.composer-scan-status { color: #514b91; background: #f1efff; }
 .composer-section-title, .composer-palette-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px; }
 .composer-section-title strong, .composer-palette-heading strong { color: #514b91; font: 800 16px 'Baloo 2', sans-serif; }
 .composer-section-title span, .composer-palette-heading span { color: #81869a; font-size: 10px; font-weight: 700; text-align: right; }
