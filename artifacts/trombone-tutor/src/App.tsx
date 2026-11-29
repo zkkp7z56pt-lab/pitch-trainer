@@ -18,6 +18,7 @@ const queryClient = new QueryClient();
 const STORE = { settings:'trombone-settings', exercises:'trombone-exercises', history:'trombone-history', instrument:'trombone-instrument' };
 const LANGUAGE_STORE = 'trombone-language';
 const defaults:UserSettings = { notationSystem:'international', referenceA4:442, mode:'student', calibrationCents:0 };
+const allowedReferenceA4=[440,441,442,443];
 const samples:Exercise[] = [
  {id:'long-tones',title:'Long tones in Bb',description:'Steady breath and centered tone. Hold each note for four slow beats.',difficulty:'beginner',tempo:68,targetRange:{min:46,max:53},melody:[{pitch:46,accidental:'natural',duration:'whole',rest:false},{pitch:48,accidental:'natural',duration:'whole',rest:false},{pitch:50,accidental:'natural',duration:'whole',rest:false},{pitch:53,accidental:'natural',duration:'whole',rest:false}],updatedAt:new Date().toISOString()},
  {id:'stepwise-warmup',title:'Easy stepwise warm-up',description:'A gentle walk up and back down the staff. Keep the air moving.',difficulty:'beginner',tempo:82,targetRange:{min:48,max:57},melody:[48,50,52,53,55,53,52,50].map(p=>({pitch:p,accidental:'natural' as const,duration:'quarter' as const,rest:false})),updatedAt:new Date().toISOString()},
@@ -72,7 +73,7 @@ function formatDuration(s:number) { return `${Math.floor(s/60)}m ${s%60}s`; }
 function uid() { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`; }
 
 function App() {
- const [settings]=useState<UserSettings>(()=>({...readJson<UserSettings>(STORE.settings,defaults),referenceA4:442}));
+ const [settings,setSettings]=useState<UserSettings>(()=>{const saved=readJson<UserSettings>(STORE.settings,defaults);return {...saved,referenceA4:allowedReferenceA4.includes(saved.referenceA4)?saved.referenceA4:defaults.referenceA4}});
  const [instrument,setInstrument]=useState<InstrumentMode>(()=>readJson(STORE.instrument,'trombone'));
  const [language,setLanguage]=useState<LanguageCode>(()=>{try{const stored=localStorage.getItem(LANGUAGE_STORE);return stored&&isLanguageCode(stored)?stored:'en'}catch{return 'en'}});
  const t=useMemo(()=>getTranslator(language),[language]);
@@ -87,18 +88,18 @@ function App() {
   setHistory(prev=>[{id:uid(),date:new Date().toISOString(),durationSeconds:session.durationSeconds??0,pitchAccuracy:session.pitchAccuracy??0,readingAccuracy:session.readingAccuracy??0,completedExerciseIds:session.completedExerciseIds??[]},...prev].slice(0,100));
  },[]);
  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/,'')}>
-     <ErrorBoundary resetKey="trombone"><Shell settings={settings} instrument={instrument} setInstrument={setInstrument} language={language} setLanguage={setLanguage} t={t} notify={notify} record={record}/></ErrorBoundary>
+      <ErrorBoundary resetKey="trombone"><Shell settings={settings} setReferenceA4={referenceA4=>setSettings(current=>({...current,referenceA4}))} instrument={instrument} setInstrument={setInstrument} language={language} setLanguage={setLanguage} t={t} notify={notify} record={record}/></ErrorBoundary>
   {toast&&<div className="toastline" role="status" data-testid="status-toast">{toast}</div>}
   <Toaster/>
  </WouterRouter></TooltipProvider></QueryClientProvider>;
 }
-function Shell({settings,instrument,setInstrument,language,setLanguage,t,notify,record}:{settings:UserSettings;instrument:InstrumentMode;setInstrument:(mode:InstrumentMode)=>void;language:LanguageCode;setLanguage:(language:LanguageCode)=>void;t:Translate;notify:(s:string)=>void;record:(s:Partial<PracticeSession>)=>void}) {
+ function Shell({settings,setReferenceA4,instrument,setInstrument,language,setLanguage,t,notify,record}:{settings:UserSettings;setReferenceA4:(referenceA4:number)=>void;instrument:InstrumentMode;setInstrument:(mode:InstrumentMode)=>void;language:LanguageCode;setLanguage:(language:LanguageCode)=>void;t:Translate;notify:(s:string)=>void;record:(s:Partial<PracticeSession>)=>void}) {
  const [location]=useLocation();
- const pitchTrainer=<PitchPage settings={settings} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
+  const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
   const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
  return <div className="app-shell pitch-only-shell">
   <main className="main-area">
-       <header className="topbar pitch-only-topbar"><Brand t={t}/><nav className="mode-tabs" aria-label={t('modes')}><Link href="/" className={`mode-tab ${location==='/composer'?'':'active'}`}><AudioLines size={16}/> {t('pitchTrainer')}</Link><Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`}><ListMusic size={16}/> {t('composer')}</Link></nav><label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label></header>
+        <header className="topbar pitch-only-topbar"><Brand t={t}/><nav className="mode-tabs" aria-label={t('modes')}><Link href="/" className={`mode-tab ${location==='/composer'?'':'active'}`}><AudioLines size={16}/> {t('pitchTrainer')}</Link><Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`}><ListMusic size={16}/> {t('composer')}</Link></nav><label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label></header>
    <Switch>
      <Route path="/composer">{composer}</Route>
     <Route path="/">{pitchTrainer}</Route>
@@ -157,14 +158,13 @@ function ReadingPage({settings,record,notify}:{settings:UserSettings;record:(s:P
   </div>
  </div>;
 }
-function PitchPage({settings,instrument,setInstrument,t,record,notify}:{settings:UserSettings;instrument:InstrumentMode;setInstrument:(mode:InstrumentMode)=>void;t:Translate;record:(s:Partial<PracticeSession>)=>void;notify:(s:string)=>void}) {
+function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,notify}:{settings:UserSettings;setReferenceA4:(referenceA4:number)=>void;instrument:InstrumentMode;setInstrument:(mode:InstrumentMode)=>void;t:Translate;record:(s:Partial<PracticeSession>)=>void;notify:(s:string)=>void}) {
  const [micState,setMicState]=useState<'idle'|'live'|'denied'|'unsupported'|'error'>('idle');
   const [detected,setDetected]=useState(0);const [target,setTarget]=useState(instrument==='trumpet'?58:46);const [samplesSeen,setSamplesSeen]=useState(0);const [accurate,setAccurate]=useState(0);const [inputLevel,setInputLevel]=useState(0);const [needleCents,setNeedleCents]=useState(0);const [referencePlaying,setReferencePlaying]=useState(false);
-  const streamRef=useRef<MediaStream|null>(null);const contextRef=useRef<AudioContext|null>(null);const heldToneRef=useRef<{context:AudioContext;oscillator:OscillatorNode;gain:GainNode}|null>(null);const rafRef=useRef(0);const started=useRef(0);const sampleCount=useRef(0);const goodCount=useRef(0);const smoothedCentsRef=useRef(0);
+   const streamRef=useRef<MediaStream|null>(null);const contextRef=useRef<AudioContext|null>(null);const heldToneRef=useRef<{context:AudioContext;oscillator:OscillatorNode;gain:GainNode}|null>(null);const rafRef=useRef(0);const started=useRef(0);const sampleCount=useRef(0);const goodCount=useRef(0);const smoothedCentsRef=useRef(0);const referenceA4Ref=useRef(settings.referenceA4);referenceA4Ref.current=settings.referenceA4;
   const targetRef=useRef(target);targetRef.current=target;
   const detectedMidi=detected?Math.round(69+12*Math.log2(detected/freqFor(69,settings.referenceA4))):null;
    const writtenOffset=instrument==='trombone'?0:instrument==='trumpet'?2:instrument==='horn'?7:14,writtenTarget=target+writtenOffset,writtenDetectedMidi=detectedMidi===null?null:detectedMidi+writtenOffset,clef=instrument==='trombone'?'bass':'treble';
-  const cents=detected?Math.round(1200*Math.log2(detected/freqFor(target,settings.referenceA4))):0;
   const stopHeldReference=useCallback(()=>{
    const voice=heldToneRef.current;if(!voice)return;
    heldToneRef.current=null;setReferencePlaying(false);
@@ -218,7 +218,7 @@ function PitchPage({settings,instrument,setInstrument,t,record,notify}:{settings
       const f=autoCorrelate(buffer,sampleRate);
        if(f>35&&f<1200){
         setDetected(f);sampleCount.current++;
-        const error=1200*Math.log2(f/freqFor(targetRef.current,settings.referenceA4));
+         const error=1200*Math.log2(f/freqFor(targetRef.current,referenceA4Ref.current));
         const smoothed=smoothedCentsRef.current+(error-smoothedCentsRef.current)*.22;
         smoothedCentsRef.current=smoothed;setNeedleCents(smoothed);
         if(Math.abs(error)<=25)goodCount.current++;
@@ -241,7 +241,7 @@ function PitchPage({settings,instrument,setInstrument,t,record,notify}:{settings
   const finish=()=>{if(micState==='live'){const accuracy=sampleCount.current?Math.round(goodCount.current/sampleCount.current*100):0;record({durationSeconds:Math.max(1,Math.floor((Date.now()-started.current)/1000)),pitchAccuracy:accuracy});stopMic();notify(t('practiceSaved',{accuracy}))}};
     const nudge=(delta:number)=>{stopHeldReference();smoothedCentsRef.current=0;setNeedleCents(0);const min=instrument==='euphonium'?34:instrument==='trumpet'?46:40,max=instrument==='euphonium'?69:instrument==='trumpet'?81:72;setTarget(t=>Math.min(max,Math.max(min,t+delta)))};
   return <div className="page-wrap">{micState==='live'&&<div className="pitch-page-actions"><button className="button" onClick={finish} data-testid="button-save-pitch"><Check size={16}/> {t('finishPractice')}</button></div>}
-       <div className="pitch-panel"><section className="card pitch-stage"><div className="pitch-content"><div className="instrument-mode"><label htmlFor="select-instrument">{t('instrument')}</label><select id="select-instrument" value={instrument} onChange={event=>changeInstrument(event.target.value as InstrumentMode)} data-testid="select-instrument"><option value="trombone">{t('tromboneBass')}</option><option value="trumpet">{t('trumpetBbTreble')}</option><option value="euphonium">{t('euphoniumBbTreble')}</option><option value="horn">{t('frenchHornTreble')}</option></select>{instrument==='trumpet'&&<small>{t('trumpetSoundsLower')}</small>}{instrument==='euphonium'&&<small>{t('euphoniumSoundsLower')}</small>}{instrument==='horn'&&<small>{t('hornSoundsLower')}</small>}</div><div className="big-note" data-testid="value-target-note">{pitchName(writtenTarget,'solfege')}</div><div className="freq" data-testid="value-frequency">{detected?`${detected.toFixed(1)} Hz · ${instrument==='trombone'?t('frequencyTarget'):t('frequencyConcert')} · ${cents>0?'+':''}${cents} ${t('cents')} · A4 = ${settings.referenceA4} Hz`:`${freqFor(target,settings.referenceA4).toFixed(1)} Hz · ${instrument==='trombone'?t('frequencyTarget'):t('frequencyConcert')} · A4 = ${settings.referenceA4} Hz`}</div>
+       <div className="pitch-panel"><section className="card pitch-stage"><div className="pitch-content"><div className="pitch-controls"><div className="instrument-mode"><label htmlFor="select-instrument">{t('instrument')}</label><select id="select-instrument" value={instrument} onChange={event=>changeInstrument(event.target.value as InstrumentMode)} data-testid="select-instrument"><option value="trombone">{t('tromboneBass')}</option><option value="trumpet">{t('trumpetBbTreble')}</option><option value="euphonium">{t('euphoniumBbTreble')}</option><option value="horn">{t('frenchHornTreble')}</option></select>{instrument==='trumpet'&&<small>{t('trumpetSoundsLower')}</small>}{instrument==='euphonium'&&<small>{t('euphoniumSoundsLower')}</small>}{instrument==='horn'&&<small>{t('hornSoundsLower')}</small>}</div><div className="instrument-mode"><label htmlFor="select-reference-a">{t('referenceTuning')}</label><select id="select-reference-a" value={settings.referenceA4} onChange={event=>{stopHeldReference();setReferenceA4(Number(event.target.value))}} data-testid="select-reference-a">{allowedReferenceA4.map(value=><option key={value} value={value}>{value} Hz</option>)}</select></div></div><div className="big-note" data-testid="value-target-note">{pitchName(writtenTarget,'solfege')}</div>
        <div className="pitch-notation"><Staff pitch={writtenTarget} clef={clef} system="solfege" noteLabel={pitchName(writtenTarget,'solfege').replace(/\d+$/,'')}/><div className="pitch-note-readouts"><div><span>{t('target')}</span><strong data-testid="value-target-note-name">{pitchName(writtenTarget,'solfege')}</strong></div><div><span>{t('heard')}</span><strong data-testid="value-detected-note">{writtenDetectedMidi===null?'—':pitchName(writtenDetectedMidi,'solfege')}</strong></div></div></div>
         <div className={`meter ${detected===0?'waiting':''}`} aria-label={t('pitchMeterLabel')}><div className="meter-correct-zone" aria-hidden="true"/><div className="meter-center"/><div className="meter-needle" style={{left:`calc(${Math.min(98,Math.max(2,50+needleCents/2))}% - 6px)`,background:detected===0?'#aab2c7':Math.abs(needleCents)<=25?'#31a979':Math.abs(needleCents)<=38?'#e9ad39':'#e97170'}}/></div><div className="meter-labels" style={{justifyContent:'center'}}><span>{t('inTune')}</span></div>
      <div className="pitch-actions"><button className="icon-button" onClick={()=>nudge(-1)} aria-label={t('lowerTarget')} data-testid="button-lower-target"><Minus size={18}/></button><button className={`button ${referencePlaying?'reference-active':''}`} onClick={toggleHeldReference} aria-pressed={referencePlaying} data-testid="button-play-reference">{referencePlaying?<Square size={17}/>:<Volume2 size={17}/>} {referencePlaying?t('stopListening'):t('listenToNote')}</button><button className="icon-button" onClick={()=>nudge(1)} aria-label={t('raiseTarget')} data-testid="button-raise-target"><Plus size={18}/></button></div>
