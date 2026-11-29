@@ -6,6 +6,8 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { Link, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { Activity, ArrowRight, AudioLines, BookOpen, Check, CircleHelp, Disc3, Home, Library, ListMusic, Mic, MicOff, Minus, Music2, Play, Plus, RotateCcw, Settings as SettingsIcon, Share2, Square, Target, Trash2, Volume2, X } from 'lucide-react';
 import ComposerMode from '@/components/composer-mode';
+import EchoMode from '@/components/echo-mode';
+import { autoCorrelate } from '@/lib/pitch-detection';
 import { getTranslator, isLanguageCode, LANGUAGE_OPTIONS, type LanguageCode, type Translate } from '@/lib/locales';
 
 type NoteDuration = 'whole'|'half'|'quarter'|'eighth';
@@ -96,12 +98,14 @@ function App() {
  function Shell({settings,setReferenceA4,instrument,setInstrument,language,setLanguage,t,notify,record}:{settings:UserSettings;setReferenceA4:(referenceA4:number)=>void;instrument:InstrumentMode;setInstrument:(mode:InstrumentMode)=>void;language:LanguageCode;setLanguage:(language:LanguageCode)=>void;t:Translate;notify:(s:string)=>void;record:(s:Partial<PracticeSession>)=>void}) {
  const [location]=useLocation();
   const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
-  const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
+   const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
+   const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} t={t}/>;
  return <div className="app-shell pitch-only-shell">
   <main className="main-area">
-        <header className="topbar pitch-only-topbar"><Brand t={t}/><nav className="mode-tabs" aria-label={t('modes')}><Link href="/" className={`mode-tab ${location==='/composer'?'':'active'}`}><AudioLines size={16}/> {t('pitchTrainer')}</Link><Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`}><ListMusic size={16}/> {t('composer')}</Link></nav><label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label></header>
+         <header className="topbar pitch-only-topbar"><Brand t={t}/><nav className="mode-tabs" aria-label={t('modes')}><Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link><Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link><Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link></nav><label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label></header>
    <Switch>
      <Route path="/composer">{composer}</Route>
+      <Route path="/echo">{echo}</Route>
     <Route path="/">{pitchTrainer}</Route>
     <Route path="/pitch">{pitchTrainer}</Route>
     <Route>{pitchTrainer}</Route>
@@ -254,24 +258,7 @@ function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,no
    <p className="footer-note">{t('headphonesTip')}</p></div>
  </div>;
 }
-function autoCorrelate(buffer:Float32Array,sampleRate:number) {
- const size=buffer.length,centered=buffer.slice();let mean=0;
- for(let i=0;i<size;i++)mean+=centered[i];mean/=size;
- let energy=0;for(let i=0;i<size;i++){centered[i]-=mean;energy+=centered[i]*centered[i]}
- const rms=Math.sqrt(energy/size);if(rms<0.004)return -1;
- let r1=0,r2=size-1;const threshold=Math.max(0.0005,rms*.25);
- for(let i=0;i<size/2;i++){if(Math.abs(centered[i])<threshold){r1=i;break}}
- for(let i=1;i<size/2;i++){if(Math.abs(centered[size-i])<threshold){r2=size-i;break}}
- const trimmed=centered.slice(r1,r2),n=trimmed.length;
- const minLag=Math.max(2,Math.floor(sampleRate/1200)),maxLag=Math.min(n-2,Math.ceil(sampleRate/35));
- if(maxLag<=minLag)return -1;
- const corr=new Float32Array(maxLag+1);
- for(let lag=0;lag<=maxLag;lag++){let sum=0;for(let i=0;i<n-lag;i++)sum+=trimmed[i]*trimmed[i+lag];corr[lag]=sum}
- let d=minLag;while(d+1<=maxLag&&corr[d]>corr[d+1])d++;
- let max=-1,maxpos=-1;for(let i=d;i<=maxLag;i++){if(corr[i]>max){max=corr[i];maxpos=i}}
- let t=maxpos;if(t>0&&t<maxLag){const a=corr[t-1],b=corr[t],c=corr[t+1];t+=.5*(a-c)/(a-2*b+c)}
- const frequency=t>0?sampleRate/t:-1;return frequency>=35&&frequency<=1200?frequency:-1;
-}
+export { autoCorrelate };
 let sharedAudioContext:AudioContext|null=null;
 function getAudioContext() {
  const Ctx=window.AudioContext??(window as Window & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
