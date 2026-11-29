@@ -147,7 +147,7 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
            const oscillator=ctx.createOscillator(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
            oscillator.type='sawtooth';oscillator.frequency.value=frequencyFor(note.soundingMidi,a4Ref.current);
            filter.type='lowpass';filter.frequency.value=850;filter.Q.value=.7;
-           gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.42,ctx.currentTime+.035);
+           gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.72,ctx.currentTime+.035);
            gain.gain.setTargetAtTime(.0001,ctx.currentTime+duration*.65,.07);
            oscillator.connect(filter);filter.connect(gain);gain.connect(ctx.destination);oscillator.start();oscillator.stop(ctx.currentTime+duration);
            oscillator.onended=()=>{oscillator.disconnect();filter.disconnect();gain.disconnect()};
@@ -251,7 +251,7 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
    const pitchMessage=pitchState==='waiting'?t('echoNeedleWait'):pitchState==='right'?t('echoInTune'):pitchState==='low'?t('echoTooLow'):t('echoTooHigh');
 
   return <div className="page-wrap echo-page">
-    <div className="page-head"><div><div className="eyebrow">{t('echoEyebrow')}</div><h1>{t('echoTitle')}</h1><p>{t('echoDescription')}</p></div></div>
+     <div className="page-head"><div><div className="eyebrow">{t('echoEyebrow')}</div><div className="echo-title-row"><h1>{t('echoTitle')}</h1><span className="echo-beta-badge">{t('echoBeta')}</span></div><p>{t('echoDescription')}</p></div></div>
     <div className="echo-layout">
       <section className="card echo-main">
         <div className="echo-orbit" aria-hidden="true"><span/><span/><span/><div><Headphones size={30}/></div></div>
