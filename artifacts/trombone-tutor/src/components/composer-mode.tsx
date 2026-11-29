@@ -5,7 +5,7 @@ import { recognizeStaffMelody, type SheetScanResult } from '@/lib/sheet-music-sc
 
 type InstrumentMode = 'trombone'|'trumpet'|'euphonium'|'horn';
 type Accidental = 'natural'|'sharp'|'flat';
-type Duration = 'eighth'|'quarter'|'half';
+type Duration = 'eighth'|'quarter'|'half'|'whole';
 type TimeSignature = 2|3|4;
 type ComposerEvent = { pitch:number|null; accidental:Accidental; duration:Duration; rest:boolean };
 type DragState = {
@@ -44,11 +44,11 @@ function isAccidental(value:unknown): value is Accidental {
 }
 
 function isDuration(value:unknown): value is Duration {
-  return value === 'eighth' || value === 'quarter' || value === 'half';
+  return value === 'eighth' || value === 'quarter' || value === 'half' || value === 'whole';
 }
 
 function durationInBeats(duration:Duration|undefined) {
-  return duration==='half' ? 2 : duration==='eighth' ? 0.5 : 1;
+  return duration==='whole' ? 4 : duration==='half' ? 2 : duration==='eighth' ? 0.5 : 1;
 }
 
 function loadSong(): (ComposerEvent|null)[] {
@@ -119,8 +119,15 @@ function accidentalMark(accidental:Accidental) {
   return accidental === 'sharp' ? '♯' : accidental === 'flat' ? '♭' : '♮';
 }
 
+function keySignatureName(key:SheetScanResult['keySignature']) {
+  if (!key.count || key.accidental==='natural') return '—';
+  const order=key.accidental==='flat'?[11,4,9,2,7,0,5]:[5,0,7,2,9,4,11];
+  const names:Record<number,string>={0:'Do',2:'Re',4:'Mi',5:'Fa',7:'Sol',9:'La',11:'Si'};
+  return order.slice(0,key.count).map(pitchClass=>`${names[pitchClass]}${accidentalMark(key.accidental)}`).join(', ');
+}
+
 function eventName(event:ComposerEvent,t:Translate) {
-  if (event.rest || event.pitch === null) return event.duration==='half'?t('halfRest'):t('quarterRest');
+  if (event.rest || event.pitch === null) return t(event.duration==='whole'?'wholeRest':event.duration==='half'?'halfRest':'quarterRest');
   return `${noteName(event.pitch)}${event.accidental === 'natural' ? '' : accidentalMark(event.accidental)}`;
 }
 
@@ -207,10 +214,10 @@ function ComposerStaff({song,clef,timeSignature,t}:{song:(ComposerEvent|null)[];
             if (item.rest || item.pitch === null) {
               return <g key={index}>
                 <text x={x} y="119" textAnchor="middle" className="composer-staff-index">{index+1}</text>
-                {item.duration === 'half'
-                  ? <rect x={x-8} y="68" width="16" height="7" rx="1" fill="#514b91"/>
+                {item.duration === 'whole'||item.duration === 'half'
+                  ? <rect x={x-8} y={item.duration==='whole'?'60':'68'} width="16" height="7" rx="1" fill="#514b91"/>
                   : <path d={`M ${x+4} 48 L ${x-3} 65 L ${x+4} 71 L ${x-3} 87`} fill="none" stroke="#514b91" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
-                <text x={x} y="36" textAnchor="middle" className="composer-staff-name">{item.duration==='half'?t('halfRestShort'):t('quarterRestShort')}</text>
+                <text x={x} y="36" textAnchor="middle" className="composer-staff-name">{t(item.duration==='whole'?'wholeRestShort':item.duration==='half'?'halfRestShort':'quarterRestShort')}</text>
               </g>;
             }
             const step = staffStep(item.pitch);
@@ -224,8 +231,8 @@ function ComposerStaff({song,clef,timeSignature,t}:{song:(ComposerEvent|null)[];
               {ledgerSteps.map(ledger=><line key={ledger} x1={x-14} y1={96-(ledger-bottomStep)*6} x2={x+14} y2={96-(ledger-bottomStep)*6} stroke="#817b91" strokeWidth="1.3"/>)}
               {item.accidental !== 'natural' && <text x={x-19} y={y+5} textAnchor="middle" className="composer-accidental-mark">{accidentalMark(item.accidental)}</text>}
               <text x={x} y={Math.max(18,y-15)} textAnchor="middle" className="composer-staff-name">{label}</text>
-              <ellipse cx={x} cy={y} rx="9" ry="6.2" transform={`rotate(-18 ${x} ${y})`} fill={item.duration === 'half' ? '#fff' : '#514b91'} stroke="#514b91" strokeWidth="2"/>
-              <line x1={x+8} y1={y} x2={x+8} y2={y-37} stroke="#514b91" strokeWidth="2"/>
+              <ellipse cx={x} cy={y} rx={item.duration==='whole'?10.5:9} ry="6.2" transform={`rotate(-18 ${x} ${y})`} fill={item.duration==='whole'||item.duration==='half'?'#fff':'#514b91'} stroke="#514b91" strokeWidth="2"/>
+              {item.duration!=='whole'&&<line x1={x+8} y1={y} x2={x+8} y2={y-37} stroke="#514b91" strokeWidth="2"/>}
               {item.duration==='eighth'&&<path d={`M ${x+8} ${y-37} C ${x+23} ${y-31} ${x+21} ${y-20} ${x+11} ${y-16} C ${x+17} ${y-24} ${x+16} ${y-28} ${x+8} ${y-31}`} fill="#514b91"/>}
             </g>;
           })}
@@ -488,13 +495,14 @@ export default function ComposerMode({
   const applyScannedNotes=()=>{
     if(!scanResult)return;
     stop();
-    const imported:ComposerEvent[]=scanResult.notes.map(note=>({
-      pitch:note.pitch,
-      accidental:note.accidental,
-      duration:note.duration,
-      rest:false,
+    const imported:ComposerEvent[]=scanResult.events.map(item=>({
+      pitch:item.pitch,
+      accidental:item.accidental,
+      duration:item.duration,
+      rest:item.rest,
     }));
     setSong([...imported,...Array.from({length:SLOT_COUNT-imported.length},()=>null)]);
+    setTimeSignature(scanResult.timeSignature);
     setSelectedSlot(imported.length?0:null);
     setScanNotice('scanApplied');
     setScanResult(null);
@@ -549,12 +557,16 @@ export default function ComposerMode({
           {scanError&&<p className="composer-scan-error" role="alert" data-testid="status-sheet-scan-error">{t(scanError)}</p>}
           {scanNotice&&<p className="composer-scan-success" role="status" data-testid="status-sheet-scan-success">{t(scanNotice)}</p>}
           {scanResult&&<div className="composer-scan-review" aria-live="polite" data-testid="panel-sheet-scan-review">
-            <strong>{t('scanFoundNotes',{count:scanResult.notes.length})}</strong>
+            <strong>{t('scanFoundNotes',{count:scanResult.events.length})}</strong>
             {scanResult.truncated&&<p>{t('scanTooMany',{count:scanResult.detectedCount})}</p>}
+            <div className="composer-scan-signatures">
+              <span><strong>{t('scanTimeSignature')}:</strong> {scanResult.timeSignature}/4</span>
+              <span><strong>{t('scanKeySignature')}:</strong> {keySignatureName(scanResult.keySignature)}</span>
+            </div>
             <div className="composer-scan-notes" aria-label={t('scanRecognizedNotes')}>
-              {scanResult.notes.map((note,index)=><span key={`${note.pitch}-${index}`} data-testid={`chip-scanned-note-${index}`}>
-                {noteName(note.pitch)}{note.accidental==='natural'?'':accidentalMark(note.accidental)}{Math.floor(note.pitch/12)-1}
-                <small>{note.duration==='half'?'½':'¼'}</small>
+              {scanResult.events.map((item,index)=><span key={`${item.pitch}-${index}`} data-testid={`chip-scanned-note-${index}`}>
+                {item.rest?t(item.duration==='whole'?'wholeRestShort':item.duration==='half'?'halfRestShort':'quarterRestShort'):`${noteName(item.pitch as number)}${item.accidental==='natural'?'':accidentalMark(item.accidental)}${Math.floor((item.pitch as number)/12)-1}`}
+                <small>{item.duration==='whole'?'𝅝':item.duration==='half'?'½':item.duration==='eighth'?'⅛':'¼'}</small>
               </span>)}
             </div>
             <p>{t('scanReplaceWarning')}</p>
@@ -590,7 +602,7 @@ export default function ComposerMode({
             >
               <small>{index+1}</small>
               <strong>{item?(item.rest?t('rest'):`${noteName(item.pitch as number)}${item.accidental==='natural'?'':accidentalMark(item.accidental)}`):t('drop')}</strong>
-              {item&&<span className="composer-slot-duration">{item.duration==='half'?'½':item.duration==='eighth'?'⅛':'¼'}</span>}
+              {item&&<span className="composer-slot-duration">{item.duration==='whole'?'1':item.duration==='half'?'½':item.duration==='eighth'?'⅛':'¼'}</span>}
             </button>
           ))}
         </div>
@@ -609,11 +621,11 @@ export default function ComposerMode({
 
         <div className="composer-palette-heading"><strong>{t('addRest')}</strong><span>{t('dragRestToSpace')}</span></div>
         <div className="composer-rest-palette">
-          {(['quarter','half'] as Duration[]).map(duration=>{
+          {(['quarter','half','whole'] as Duration[]).map(duration=>{
             const dragged=addRestEvent(duration);
-            const restName=t(duration==='quarter'?'quarterRest':'halfRest');
+            const restName=t(duration==='whole'?'wholeRest':duration==='quarter'?'quarterRest':'halfRest');
             return <button key={duration} type="button" className="composer-rest-block" aria-label={t('dragRest',{rest:restName})} onPointerDown={event=>beginDrag(event,dragged,null)} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={cancelDrag}>
-              <span className="composer-rest-symbol" aria-hidden="true"><svg viewBox="0 0 24 32">{duration==='quarter'?<path d="M16 2 8 14l8 5-8 11" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>:<path d="M3 10h18v9H3z" fill="currentColor"/>}</svg></span><strong>{restName}</strong>
+              <span className="composer-rest-symbol" aria-hidden="true"><svg viewBox="0 0 24 32">{duration==='quarter'?<path d="M16 2 8 14l8 5-8 11" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>:<path d={duration==='whole'?'M3 8h18v9H3z':'M3 13h18v9H3z'} fill="currentColor"/>}</svg></span><strong>{restName}</strong>
             </button>;
           })}
         </div>
@@ -637,7 +649,7 @@ export default function ComposerMode({
             })}
           </div></div>}
           <div className="composer-edit-row"><span>{t(selected.rest?'restLength':'noteLength')}</span><div className="composer-choice-group">
-            {((selected.rest?['quarter','half']:['eighth','quarter','half']) as Duration[]).map(duration=><button key={duration} type="button" className={selected.duration===duration?'active':''} aria-pressed={selected.duration===duration} onClick={()=>updateSelected({duration})}>{duration==='eighth'?'♪ ':duration==='quarter'?'♩ ':'𝅗𝅥 '}{t(duration)}</button>)}
+             {((selected.rest?['quarter','half','whole']:['eighth','quarter','half','whole']) as Duration[]).map(duration=><button key={duration} type="button" className={selected.duration===duration?'active':''} aria-pressed={selected.duration===duration} onClick={()=>updateSelected({duration})}>{duration==='whole'?'𝅝 ':duration==='eighth'?'♪ ':duration==='quarter'?'♩ ':'𝅗𝅥 '}{t(duration)}</button>)}
           </div></div>
         </div>}
 
