@@ -5,6 +5,7 @@ import {useRewards} from '@/hooks/use-rewards';
 import {MISSIONS, MEDALS, totalXp, levelFor, missionGoal, type PracticeMode} from '@/lib/reward-model';
 import {missionsCopy} from '@/lib/missions-copy';
 import {missionLevelCopy,goalUnit} from '@/lib/mission-level-copy';
+import {studentRankForLevel} from '@/lib/student-ranks';
 import './mini-missions.css';
 
 const MODE_HREF:Record<PracticeMode,string>={pitch:'/',composer:'/composer',echo:'/echo'};
@@ -12,12 +13,13 @@ const MODE_ICON={pitch:Mic,composer:Music,echo:Repeat};
 const NOTE_COLORS=['note-color-0','note-color-2','note-color-4','note-color-5','note-color-7','note-color-9','note-color-11','note-color-0'];
 const MEDAL_ICON=[Star,Award,Medal,Trophy];
 
-export default function MiniMissions({language}:{language:LanguageCode;t:Translate}){
+export default function MiniMissions({language,t}:{language:LanguageCode;t:Translate}){
   const c=missionsCopy(language);
   const lc=missionLevelCopy(language);
   const {progress,persistent}=useRewards();
   const xp=totalXp(progress);
   const level=levelFor(progress);
+  const rank=studentRankForLevel(level,language);
   const inLevel=xp%100;
   const done=progress.completed.length;
   const completedLevels=MISSIONS.reduce((sum,m)=>sum+progress.tiers[m.id],0);
@@ -30,16 +32,17 @@ export default function MiniMissions({language}:{language:LanguageCode;t:Transla
           <h1>{c.title}</h1>
           <p>{c.intro}</p>
         </div>
-        <section className="mm-level" aria-label={`${c.level} ${level}, ${xp} ${c.xp}`}>
+        <section className="mm-level" aria-label={`${rank}, ${c.level} ${level}, ${xp} ${c.xp}`}>
           <div className="mm-level-badge" data-testid="text-level">
-            <small>{c.level}</small><strong>{level}</strong>
+            <Award aria-hidden/><small>{t('levelLabel',{level})}</small>
           </div>
           <div className="mm-level-info">
+            <h2 className="mm-rank-name" data-testid="text-student-rank">{rank}</h2>
             <div className="mm-xp" data-testid="text-xp"><strong>{xp}</strong> {c.xp}</div>
             <div className="mm-bar" role="progressbar" aria-label={c.levelProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={inLevel}>
               <span style={{transform:`scaleX(${inLevel/100})`}}/>
             </div>
-            <small>{c.toNext(100-inLevel)}</small>
+            <small>{t('xpToRank',{xp:100-inLevel,rank:studentRankForLevel(level+1,language)})}</small>
             <small data-testid="text-levels-completed">{lc.total(completedLevels)}</small>
             <small className="mm-done-count" data-testid="text-missions-done">{c.missionsDone(done,MISSIONS.length)}</small>
           </div>

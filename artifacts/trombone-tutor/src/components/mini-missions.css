@@ -8,6 +8,8 @@
 .mm-level-badge { flex-shrink:0; width:92px; height:92px; border-radius:50%; display:grid; place-content:center; text-align:center; background:#ffe1a8; border:4px solid #e8ad4d; border-bottom-width:8px; color:#70491d; }
 .mm-level-badge small { font:800 11px 'Nunito',sans-serif; text-transform:uppercase; letter-spacing:.6px; }
 .mm-level-badge strong { font:800 38px/1 'Baloo 2',sans-serif; }
+.mm-level-badge svg { width:32px; height:32px; margin:0 auto 5px; }
+.mm-page .mm-rank-name { margin:0; font-size:25px; line-height:1.1; overflow-wrap:anywhere; }
 .mm-level-info { flex:1; min-width:0; display:grid; gap:7px; }
 .mm-level-info small { color:var(--mm-soft); font-size:12px; font-weight:700; }
 .mm-xp { color:var(--mm-ink); font-weight:800; }

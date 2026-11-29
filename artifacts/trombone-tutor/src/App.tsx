@@ -8,8 +8,11 @@ import { Activity, ArrowRight, AudioLines, BookOpen, Check, CircleHelp, Disc3, H
 import ComposerMode from '@/components/composer-mode';
 import EchoMode from '@/components/echo-mode';
 import MiniMissions from '@/components/mini-missions';
+import PracticeTips from '@/components/practice-tips';
+import '@/components/learning-navigation.css';
 import {recordReward,useRewards} from '@/hooks/use-rewards';
 import {levelFor,PitchRewardTracker,totalXp} from '@/lib/reward-model';
+import {studentRankForLevel} from '@/lib/student-ranks';
 import { autoCorrelate } from '@/lib/pitch-detection';
 import { getTranslator, isLanguageCode, LANGUAGE_OPTIONS, type LanguageCode, type Translate } from '@/lib/locales';
 
@@ -102,11 +105,17 @@ function App() {
  const [location]=useLocation();
  const {progress}=useRewards();
  const xp=totalXp(progress);
+ const studentLevel=levelFor(progress);
+ const studentRank=studentRankForLevel(studentLevel,language);
  const previousXp=useRef(xp);
  useEffect(()=>{
-   if(xp>previousXp.current)notify(t('missionReward',{xp:xp-previousXp.current}));
+   if(xp>previousXp.current){
+     const gained=xp-previousXp.current;
+     const gainedLevel=studentLevel>Math.floor(previousXp.current/100)+1;
+     notify(gainedLevel?t('rankUnlocked',{rank:studentRank,xp:gained}):t('missionReward',{xp:gained}));
+   }
    previousXp.current=xp;
- },[xp,notify,t]);
+ },[xp,studentLevel,studentRank,notify,t]);
   const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
    const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
    const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t}/>;
@@ -114,11 +123,12 @@ function App() {
   <main className="main-area">
    <header className="topbar pitch-only-topbar">
      <Brand t={t}/>
-     <nav className="mode-tabs mission-enabled-tabs" aria-label={t('modes')}>
+     <nav className="mode-tabs mission-enabled-tabs practice-enabled-tabs" aria-label={t('modes')}>
        <Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link>
        <Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link>
        <Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link>
-       <Link href="/missions" className={`mode-tab ${location==='/missions'?'active':''}`} data-testid="link-mode-missions"><Target size={16}/> {t('miniMissions')} <small>{t('levelLabel',{level:levelFor(progress)})}</small></Link>
+       <Link href="/missions" className={`mode-tab ${location==='/missions'?'active':''}`} data-testid="link-mode-missions"><Target size={16}/> {t('miniMissions')} <small title={t('levelLabel',{level:studentLevel})} data-testid="text-nav-rank">{studentRank}</small></Link>
+       <Link href="/tips" className={`mode-tab ${location==='/tips'?'active':''}`} data-testid="link-mode-tips"><BookOpen size={16}/> {t('practiceTips')}</Link>
      </nav>
      <label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label>
    </header>
@@ -126,6 +136,7 @@ function App() {
      <Route path="/composer">{composer}</Route>
       <Route path="/echo">{echo}</Route>
       <Route path="/missions"><MiniMissions language={language} t={t}/></Route>
+      <Route path="/tips"><PracticeTips language={language} t={t}/></Route>
     <Route path="/">{pitchTrainer}</Route>
     <Route path="/pitch">{pitchTrainer}</Route>
     <Route>{pitchTrainer}</Route>

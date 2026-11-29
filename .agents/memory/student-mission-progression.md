@@ -14,3 +14,9 @@ Keep progression suitable for the app's six-year-old students. Increase repetiti
 **Why:** The user has asked for an app usable by six-year-old children. Repetition keeps higher levels achievable without requiring unsafe or impractical breath lengths.
 
 **How to apply:** Check that each higher level is harder but still achievable with the available instrument controls and composition limits.
+
+XP-based student levels should have musical rank names, not just numbers; these are separate from each mission's difficulty level.
+
+**Why:** The user explicitly asked for a name for each level gained through collected XP.
+
+**How to apply:** Keep names localized and preserve distinct higher-rank titles as open-ended XP progression continues. Naming is a display change, not a reason to alter earned XP or saved achievements.
