@@ -110,6 +110,7 @@ function App() {
     <Route path="/pitch">{pitchTrainer}</Route>
     <Route>{pitchTrainer}</Route>
    </Switch>
+   <footer className="app-copyright">© 2026 Daniel Moretti. {t('allRightsReserved')}</footer>
   </main>
  </div>;
 }
