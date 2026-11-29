@@ -100,28 +100,20 @@ test('Echo levels require longer phrases before extra repetitions',()=>{
   assert.equal(state.tiers['three-echoes'],1);
   assert.equal(goal(state,'three-echoes').target,4);
 });
-test('rhythm rewards require a playable scored round and increase the repeat goal',()=>{
-  const event:RewardEvent={kind:'rhythm',beats:4,score:59};
-  const empty=emptyRewards();
-  assert.equal(applyRewardEvent(empty,event),empty);
-  let state=applyRewardEvent(empty,{kind:'rhythm',beats:4,score:60});
-  assert.equal(state.tiers['rhythm-rocket'],1);
-  assert.equal(totalXp(state),40);
-  assert.deepEqual(goal(state,'rhythm-rocket'),{level:2,target:2,xp:50,minNotes:4,minBars:0,holdSeconds:3});
-  state=applyRewardEvent(state,{kind:'rhythm',beats:4,score:80});
-  assert.equal(state.tiers['rhythm-rocket'],1);
-  state=applyRewardEvent(state,{kind:'rhythm',beats:8,score:80});
-  assert.equal(state.tiers['rhythm-rocket'],2);
-  state=applyRewardEvent(state,{kind:'rhythm',beats:8,score:80});
-  assert.equal(state.tiers['rhythm-rocket'],2);
-});
 test('version two practice progress migrates without losing XP or mission tiers',()=>{
   const old=parseRewards({version:2,tiers:{'first-sound':3,'first-echo':1},missions:{'first-sound':{value:2,notes:[]}},completed:['first-sound','first-echo'],soundSeconds:32});
   assert.equal(old.version,3);
   assert.equal(old.tiers['first-sound'],3);
   assert.equal(old.tiers['first-echo'],1);
-  assert.equal(old.tiers['rhythm-rocket'],0);
   assert.equal(totalXp(old),130);
+});
+test('retiring Rhythm Rocket preserves XP already earned in version three data',()=>{
+  const retired=parseRewards({version:3,tiers:{'first-sound':1,'rhythm-rocket':2},missions:{'first-sound':{value:0,notes:[]}},completed:['first-sound','rhythm-rocket']});
+  assert.equal(retired.legacyXp,90);
+  assert.equal(totalXp(retired),110);
+  assert.deepEqual(retired.completed,['first-sound']);
+  assert.equal(MISSIONS.some(m=>m.id==='rhythm-rocket'),false);
+  assert.equal(totalXp(parseRewards(JSON.parse(JSON.stringify(retired)))),110);
 });
 test('higher goals stay playable within eight bars and five-note Echo rounds',()=>{
   const state=emptyRewards();
@@ -151,13 +143,12 @@ test('bar levels reach eight bars, then require more complete playbacks rather t
   assert.equal(state.tiers['two-bars'],8);
 });
 test('all previous medals survive the upgrade and every mission remains available at level two',()=>{
-  const previousMissions=MISSIONS.filter(m=>m.id!=='rhythm-rocket').map(m=>m.id);
+  const previousMissions=MISSIONS.map(m=>m.id);
   const state=parseRewards({version:1,completed:previousMissions});
   assert.equal(totalXp(state),350);
   assert.equal(state.completed.length,8);
   assert.equal(MEDALS.filter(m=>state.completed.length>=m.required).length,4);
-  for(const m of MISSIONS.filter(m=>m.id!=='rhythm-rocket'))assert.equal(missionGoal(m,state).level,2);
-  assert.equal(missionGoal(MISSIONS.find(m=>m.id==='rhythm-rocket')!,state).level,1);
+   for(const m of MISSIONS)assert.equal(missionGoal(m,state).level,2);
   assert.equal(totalXp(applyRewardEvent(state,melody(4))),350);
 });
 test('each mission becomes strictly harder on every level, including after size limits are reached',()=>{

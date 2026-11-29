@@ -1,5 +1,5 @@
 import {Link} from 'wouter';
-import {Check, Lock, Music, Mic, Repeat, Rocket, Star, Award, Medal, Trophy, HardDrive, AlertTriangle, ArrowRight} from 'lucide-react';
+import {Check, Lock, Music, Mic, Repeat, Star, Award, Medal, Trophy, HardDrive, AlertTriangle, ArrowRight} from 'lucide-react';
 import type {LanguageCode, Translate} from '@/lib/locales';
 import {useRewards} from '@/hooks/use-rewards';
 import {MISSIONS, MEDALS, totalXp, levelFor, missionGoal, type PracticeMode} from '@/lib/reward-model';
@@ -8,9 +8,9 @@ import {missionLevelCopy,goalUnit} from '@/lib/mission-level-copy';
 import {studentRankForLevel} from '@/lib/student-ranks';
 import './mini-missions.css';
 
-const MODE_HREF:Record<PracticeMode,string>={pitch:'/',composer:'/composer',echo:'/echo',rhythm:'/rhythm'};
-const MODE_ICON={pitch:Mic,composer:Music,echo:Repeat,rhythm:Rocket};
-const NOTE_COLORS=['note-color-0','note-color-2','note-color-4','note-color-5','note-color-7','note-color-9','note-color-11','note-color-0','note-color-9'];
+const MODE_HREF:Record<PracticeMode,string>={pitch:'/',composer:'/composer',echo:'/echo'};
+const MODE_ICON={pitch:Mic,composer:Music,echo:Repeat};
+const NOTE_COLORS=['note-color-0','note-color-2','note-color-4','note-color-5','note-color-7','note-color-9','note-color-11','note-color-0'];
 const MEDAL_ICON=[Star,Award,Medal,Trophy];
 
 export default function MiniMissions({language,t}:{language:LanguageCode;t:Translate}){

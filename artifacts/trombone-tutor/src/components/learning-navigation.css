@@ -1,4 +1,4 @@
-/* Keep the practice modes accessible without truncating translated rank names. */
+/* Keep the four practice modes accessible without truncating translated rank names. */
 .pitch-only-topbar:has(.mission-enabled-tabs) {
   display:grid;
   grid-template-columns:minmax(0,1fr) auto;
@@ -6,7 +6,7 @@
 }
 .pitch-only-topbar .mission-enabled-tabs {
   display:grid;
-   grid-template-columns:repeat(5,minmax(0,1fr));
+   grid-template-columns:repeat(4,minmax(0,1fr));
   grid-column:1 / -1;
   order:3;
   width:min(100%,940px);

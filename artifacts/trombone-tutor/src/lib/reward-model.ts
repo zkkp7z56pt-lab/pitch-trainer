@@ -1,10 +1,9 @@
-export type MissionId='first-sound'|'steady-tone'|'three-notes'|'first-melody'|'two-bars'|'first-echo'|'three-echoes'|'one-minute'|'rhythm-rocket';
-export type PracticeMode='pitch'|'composer'|'echo'|'rhythm';
+export type MissionId='first-sound'|'steady-tone'|'three-notes'|'first-melody'|'two-bars'|'first-echo'|'three-echoes'|'one-minute';
+export type PracticeMode='pitch'|'composer'|'echo';
 export type RewardEvent=
   |{kind:'pitch';soundSeconds:number;steadySeconds:number;masteredNote?:string;holdId?:string}
   |{kind:'melody';notes:number;bars:number}
-  |{kind:'echo';notes:number}
-  |{kind:'rhythm';beats:number;score:number};
+  |{kind:'echo';notes:number};
 export type RewardProgress={
   version:3;
   soundSeconds:number;
@@ -13,7 +12,7 @@ export type RewardProgress={
   melodyNotes:number;
   melodyBars:number;
   echoes:number;
-  rhythmRounds:number;
+  legacyXp:number;
   completed:MissionId[];
   tiers:Record<MissionId,number>;
   missions:Record<MissionId,{value:number;notes:string[]}>;
@@ -31,7 +30,6 @@ export const MISSIONS:Mission[]=[
   {id:'first-echo',mode:'echo',xp:40,target:1,value:s=>s.missions['first-echo'].value},
   {id:'three-echoes',mode:'echo',xp:60,target:3,value:s=>s.missions['three-echoes'].value},
   {id:'one-minute',mode:'pitch',xp:60,target:60,value:s=>wholeSeconds(s.missions['one-minute'].value)},
-  {id:'rhythm-rocket',mode:'rhythm',xp:40,target:1,value:s=>s.missions['rhythm-rocket'].value},
 ];
 export type MissionGoal={level:number;target:number;xp:number;minNotes:number;minBars:number;holdSeconds:number};
 export function missionGoal(m:Mission,state:RewardProgress):MissionGoal{
@@ -46,7 +44,6 @@ export function missionGoal(m:Mission,state:RewardProgress):MissionGoal{
     case 'first-echo':goal.target=Math.max(1,tier-2);goal.minNotes=Math.min(2+tier,5);break;
     case 'three-echoes':goal.target=3+tier;goal.minNotes=2;break;
     case 'one-minute':goal.target=60+30*tier;break;
-    case 'rhythm-rocket':goal.target=1+tier;goal.minNotes=Math.min(4+Math.floor(tier/2),8);break;
   }
   return goal;
 }
@@ -58,7 +55,7 @@ export const MEDALS=[
 ] as const;
 export function emptyRewards():RewardProgress{
   return {
-    version:3,soundSeconds:0,longestSteadySeconds:0,masteredNotes:[],melodyNotes:0,melodyBars:0,echoes:0,rhythmRounds:0,completed:[],
+    version:3,soundSeconds:0,longestSteadySeconds:0,masteredNotes:[],melodyNotes:0,melodyBars:0,echoes:0,legacyXp:0,completed:[],
     tiers:Object.fromEntries(MISSIONS.map(m=>[m.id,0])) as RewardProgress['tiers'],
     missions:Object.fromEntries(MISSIONS.map(m=>[m.id,{value:0,notes:[] as string[]}])) as RewardProgress['missions'],
     lastSteadyHold:null,lastNoteHold:null,
@@ -66,7 +63,7 @@ export function emptyRewards():RewardProgress{
 }
 export function totalXp(state:RewardProgress){
   // Per-tier awards: base, base+10, base+20... Derived, so reloads never re-award XP.
-  return MISSIONS.reduce((sum,m)=>{const n=state.tiers[m.id];return sum+n*m.xp+5*n*(n-1)},0);
+  return state.legacyXp+MISSIONS.reduce((sum,m)=>{const n=state.tiers[m.id];return sum+n*m.xp+5*n*(n-1)},0);
 }
 export function levelFor(state:RewardProgress){return Math.floor(totalXp(state)/100)+1}
 const finite=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
@@ -75,8 +72,17 @@ export function parseRewards(value:unknown):RewardProgress{
   const s=value as Partial<Omit<RewardProgress,'version'>> & {version?:number};
   if(s.version!==1&&s.version!==2&&s.version!==3)return emptyRewards();
   const result=emptyRewards();
-  for(const key of ['soundSeconds','longestSteadySeconds','melodyNotes','melodyBars','echoes','rhythmRounds'] as const){
+  for(const key of ['soundSeconds','longestSteadySeconds','melodyNotes','melodyBars','echoes'] as const){
     if(finite(s[key]))result[key]=s[key] as number;
+  }
+  if(s.version===3&&finite(s.legacyXp)){
+    result.legacyXp=s.legacyXp as number;
+  }else if(s.version===3){
+    const oldRhythmTier=(s as {tiers?:Record<string,unknown>}).tiers?.['rhythm-rocket'];
+    if(finite(oldRhythmTier)){
+      const tier=Math.floor(Math.min(oldRhythmTier as number,100000));
+      result.legacyXp=tier*40+5*tier*(tier-1);
+    }
   }
   result.masteredNotes=Array.isArray(s.masteredNotes)?[...new Set(s.masteredNotes.filter((n):n is string=>typeof n==='string'&&n.length<60))].slice(0,256):[];
   const completed=Array.isArray(s.completed)?MISSIONS.filter(m=>s.completed?.includes(m.id)).map(m=>m.id):[];
@@ -122,9 +128,6 @@ export function applyRewardEvent(current:RewardProgress,event:RewardEvent):Rewar
   }else if(event.kind==='echo'){
     if(!finite(event.notes)||event.notes<2)return current;
     next.echoes++;
-  }else{
-    if(!finite(event.beats)||event.beats<4||!finite(event.score)||event.score<60||event.score>100)return current;
-    next.rhythmRounds++;
   }
   for(const m of MISSIONS){
     const goal=missionGoal(m,current);
@@ -142,7 +145,6 @@ export function applyRewardEvent(current:RewardProgress,event:RewardEvent):Rewar
       if(m.id==='two-bars'&&event.bars>=goal.minBars&&event.notes>=goal.minBars)p.value++;
     }
     if(event.kind==='echo'&&(m.id==='first-echo'||m.id==='three-echoes')&&event.notes>=goal.minNotes)p.value++;
-    if(event.kind==='rhythm'&&m.id==='rhythm-rocket'&&event.beats>=goal.minNotes&&event.score>=60)p.value++;
     if(m.value(next)>=goal.target&&(m.id!=='three-notes'||p.notes.length>=3)){
       // At most one level per activity; each new level starts with fresh progress.
       next.tiers[m.id]++;

@@ -3,12 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { Link, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
-import { Activity, ArrowRight, AudioLines, BookOpen, Check, CircleHelp, Disc3, Home, Library, ListMusic, Mic, MicOff, Minus, Music2, Play, Plus, Rocket, RotateCcw, Settings as SettingsIcon, Share2, Square, Target, Trash2, Volume2, X } from 'lucide-react';
+import { Link, Redirect, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
+import { Activity, ArrowRight, AudioLines, BookOpen, Check, CircleHelp, Disc3, Home, Library, ListMusic, Mic, MicOff, Minus, Music2, Play, Plus, RotateCcw, Settings as SettingsIcon, Share2, Square, Target, Trash2, Volume2, X } from 'lucide-react';
 import ComposerMode from '@/components/composer-mode';
 import EchoMode from '@/components/echo-mode';
 import MiniMissions from '@/components/mini-missions';
-import RhythmRocketMode from '@/components/rhythm-rocket-mode';
 import '@/components/learning-navigation.css';
 import {recordReward,useRewards} from '@/hooks/use-rewards';
 import {levelFor,PitchRewardTracker,totalXp} from '@/lib/reward-model';
@@ -120,7 +119,6 @@ function App() {
   const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
    const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
    const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t}/>;
-    const rhythm=<RhythmRocketMode t={t}/>;
  return <div className="app-shell pitch-only-shell">
   <main className="main-area">
    <header className="topbar pitch-only-topbar">
@@ -129,7 +127,6 @@ function App() {
        <Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link>
        <Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link>
        <Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link>
-        <Link href="/rhythm" className={`mode-tab ${location==='/rhythm'?'active':''}`} data-testid="link-mode-rhythm"><Rocket size={16}/> {t('rhythmMode')}</Link>
         <Link href="/missions" className={`mode-tab ${location==='/missions'?'active':''}`} data-testid="link-mode-missions"><Target size={16}/> {t('miniMissions')} <span className="missions-beta-badge" data-testid="badge-missions-beta">{t('echoBeta')}</span><small title={t('levelLabel',{level:studentLevel})} data-testid="text-nav-rank">{studentRank}</small></Link>
      </nav>
      <label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label>
@@ -137,8 +134,8 @@ function App() {
    <Switch>
      <Route path="/composer">{composer}</Route>
       <Route path="/echo">{echo}</Route>
-       <Route path="/rhythm">{rhythm}</Route>
       <Route path="/missions"><MiniMissions language={language} t={t}/></Route>
+     <Route path="/rhythm"><Redirect to="/"/></Route>
     <Route path="/">{pitchTrainer}</Route>
     <Route path="/pitch">{pitchTrainer}</Route>
     <Route>{pitchTrainer}</Route>
