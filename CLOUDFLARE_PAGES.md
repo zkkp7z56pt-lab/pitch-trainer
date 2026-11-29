@@ -1,5 +1,9 @@
 # Deploy Pitch Trainer to Cloudflare Pages
 
+> The selected route for the current Cloudflare dashboard is Workers static
+> hosting. Follow `CLOUDFLARE_WORKERS.md` for that setup. This file is retained
+> only as an alternative Pages deployment guide.
+
 Pitch Trainer is a static React/Vite app. It uses the browser microphone and local
 browser storage; it does not need a server or database for its current features.
 
@@ -22,9 +26,9 @@ browser storage; it does not need a server or database for its current features.
 4. Deploy. Cloudflare provides a `*.pages.dev` address. Later pushes to the
    production branch will rebuild and publish the site.
 
-The build script sets the required `PORT` and `BASE_PATH` values. The
-`artifacts/trombone-tutor/public/_redirects` file routes browser paths such as
-`/composer` back to the single-page app.
+The build script sets the required `PORT` and `BASE_PATH` values. Cloudflare Pages
+serves the root `index.html` for unmatched routes, so client-side routes such as
+`/composer` can load directly.
 
 ## Custom domain
 

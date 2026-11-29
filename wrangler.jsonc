@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pitch-trainer",
+  // Keep this within the date range supported by the pinned Wrangler runtime.
+  "compatibility_date": "2026-09-25",
+  "assets": {
+    "directory": "./artifacts/trombone-tutor/dist/public",
+    "not_found_handling": "single-page-application"
+  }
+}
