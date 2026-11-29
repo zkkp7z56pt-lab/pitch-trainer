@@ -7,7 +7,6 @@ import { Link, Route, Switch, Router as WouterRouter, useLocation } from 'wouter
 import { Activity, ArrowRight, AudioLines, BookOpen, Check, CircleHelp, Disc3, Home, Library, ListMusic, Mic, MicOff, Minus, Music2, Play, Plus, RotateCcw, Settings as SettingsIcon, Share2, Square, Target, Trash2, Volume2, X } from 'lucide-react';
 import ComposerMode from '@/components/composer-mode';
 import EchoMode from '@/components/echo-mode';
-import TutorialPage from '@/components/tutorial-page';
 import { autoCorrelate } from '@/lib/pitch-detection';
 import { getTranslator, isLanguageCode, LANGUAGE_OPTIONS, type LanguageCode, type Translate } from '@/lib/locales';
 
@@ -103,11 +102,10 @@ function App() {
    const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t}/>;
  return <div className="app-shell pitch-only-shell">
   <main className="main-area">
-         <header className="topbar pitch-only-topbar"><Brand t={t}/><nav className="mode-tabs" aria-label={t('modes')}><Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link><Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link><Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link><Link href="/how-it-works" className={`mode-tab ${location==='/how-it-works'?'active':''}`} data-testid="link-mode-tutorial"><CircleHelp size={16}/> {t('howItWorks')}</Link></nav><label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label></header>
+         <header className="topbar pitch-only-topbar"><Brand t={t}/><nav className="mode-tabs" aria-label={t('modes')}><Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link><Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link><Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link></nav><label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label></header>
    <Switch>
      <Route path="/composer">{composer}</Route>
       <Route path="/echo">{echo}</Route>
-      <Route path="/how-it-works"><TutorialPage t={t}/></Route>
     <Route path="/">{pitchTrainer}</Route>
     <Route path="/pitch">{pitchTrainer}</Route>
     <Route>{pitchTrainer}</Route>
