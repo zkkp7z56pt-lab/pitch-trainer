@@ -1,0 +1,35 @@
+import {strict as assert} from 'node:assert';
+import {test} from 'node:test';
+import {packBars,playbackSteps,usedBeats,type ComposerEvent} from './composer-bars.ts';
+
+const note=(duration:ComposerEvent['duration']='quarter'):ComposerEvent=>({pitch:48,accidental:'natural',duration,rest:false});
+
+test('preserves all eight legacy notes when grouping into bars',()=>{
+  for(const meter of [2,3,4]){
+    const bars=packBars(Array.from({length:8},()=>note()),meter);
+    assert.equal(bars.filter(Boolean).length,8);
+    assert.equal(bars.length,Math.ceil(8/meter)*8);
+    for(let i=0;i<bars.length;i+=8)assert.ok(usedBeats(bars.slice(i,i+8))<=meter);
+  }
+});
+test('eight bars support 64 eighth notes in 4/4',()=>{
+  const song=packBars(Array.from({length:64},()=>note('eighth')),4);
+  assert.equal(song.length,64);
+  const steps=playbackSteps(song,4);
+  assert.equal(steps.length,64);
+  assert.equal(steps.at(-1)?.index,63);
+  assert.equal(usedBeats(steps.map(step=>step.item)),32);
+});
+test('pads each partial or empty bar with silent beats',()=>{
+  const song=[note('eighth'),...Array<null>(15).fill(null)];
+  const steps=playbackSteps(song,3);
+  assert.equal(usedBeats(steps.map(step=>step.item)),6);
+  assert.equal(steps.filter(step=>step.index!==null).length,1);
+  assert.ok(steps.filter(step=>step.index===null).every(step=>step.item.rest));
+});
+test('reflow detects melodies too long for eight bars without dropping notes',()=>{
+  const items=Array.from({length:32},()=>note());
+  const packed=packBars(items,2);
+  assert.ok(packed.length>64);
+  assert.equal(packed.filter(Boolean).length,32);
+});
