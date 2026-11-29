@@ -2,6 +2,7 @@ import {Link} from 'wouter';
 import {ArrowRight, ArrowDown, Mic, Music, Repeat, Target, Heart, Users, ShieldAlert} from 'lucide-react';
 import type {LanguageCode, Translate} from '@/lib/locales';
 import {practiceTipsCopy, type Tip, type TipLink} from '@/lib/practice-tips-copy';
+import {GuidedPracticeEntry} from '@/components/guided-practice';
 import './practice-tips.css';
 
 const HREF:Record<TipLink,string>={pitch:'/',composer:'/composer',echo:'/echo',missions:'/missions'};
@@ -37,6 +38,8 @@ export default function PracticeTips({language,t}:{language:LanguageCode;t:Trans
           <a href="#pt-parent" data-testid="link-jump-parent"><Users aria-hidden/>{c.parentJump}<ArrowDown aria-hidden/></a>
         </nav>
       </header>
+
+      <GuidedPracticeEntry language={language}/>
 
       <aside className="pt-safety" role="note" data-testid="text-safety">
         <ShieldAlert aria-hidden/>

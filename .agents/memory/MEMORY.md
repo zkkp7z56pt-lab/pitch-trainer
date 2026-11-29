@@ -1,3 +1,4 @@
 - [Cloudflare Worker toolchain](cloudflare-worker-toolchain.md) — keep the compatibility date within the pinned Wrangler runtime's support window; the workspace package-age gate can delay upgrades.
 - [GitHub remote sync](github-remote-sync.md) — the local origin/main can lag GitHub; base production commits on the connected repository's current main tree.
 - [Student mission progression](student-mission-progression.md) — every mission remains repeatable with harder goals; use child-appropriate challenges within the app's musical limits.
+- [Guided practice lifecycle](guided-practice-lifecycle.md) — cancel late audio permissions on breaks and preserve the current composition even when browser saving is unavailable.

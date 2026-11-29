@@ -3,6 +3,7 @@ import { Music2, Play, Square, Trash2 } from 'lucide-react';
 import type { Translate } from '@/lib/locales';
 import {recordReward} from '@/hooks/use-rewards';
 import {MAX_BARS,SLOTS_PER_BAR,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
+import {createComposerSessionCache} from '@/lib/composer-session';
 
 type InstrumentMode = 'trombone'|'trumpet'|'euphonium'|'horn';
 type Accidental = 'natural'|'sharp'|'flat';
@@ -27,6 +28,7 @@ const BARS_KEY = 'trombone-composer-bars';
 const TEMPO_KEY = 'trombone-composer-tempo';
 const VOLUME_KEY = 'trombone-composer-volume';
 const TIME_SIGNATURE_KEY = 'trombone-composer-time-signature';
+const sessionDraft=createComposerSessionCache<(ComposerEvent|null)[]|number>();
 
 function pitchForDegree(degree:number, octave:number) {
   const writtenDo = 12*(octave+1);
@@ -54,6 +56,8 @@ function durationInBeats(duration:Duration|undefined) {
 }
 
 function loadSong(): (ComposerEvent|null)[] {
+  const current=sessionDraft.read(BARS_KEY);
+  if(Array.isArray(current))return current;
   try {
     const savedBars=localStorage.getItem(BARS_KEY);
     const saved = savedBars??localStorage.getItem(NOTES_KEY);
@@ -87,6 +91,8 @@ function loadSong(): (ComposerEvent|null)[] {
 }
 
 function loadTempo() {
+  const current=sessionDraft.read(TEMPO_KEY);
+  if(typeof current==='number')return current;
   try {
     const tempo = Number(localStorage.getItem(TEMPO_KEY));
     return Number.isFinite(tempo) && tempo >= 60 && tempo <= 140 ? tempo : 84;
@@ -96,6 +102,8 @@ function loadTempo() {
 }
 
 function loadVolume() {
+  const current=sessionDraft.read(VOLUME_KEY);
+  if(typeof current==='number')return current;
   try {
     const saved=localStorage.getItem(VOLUME_KEY);
     const volume=saved===null?100:Number(saved);
@@ -106,6 +114,8 @@ function loadVolume() {
 }
 
 function loadTimeSignature():TimeSignature {
+  const current=sessionDraft.read(TIME_SIGNATURE_KEY);
+  if(current===2||current===3||current===4)return current;
   try {
     const saved=Number(localStorage.getItem(TIME_SIGNATURE_KEY));
     return saved===2||saved===3||saved===4?saved:4;
@@ -242,13 +252,16 @@ export default function ComposerMode({
   setInstrument,
   t,
   notify,
+  onGoalReached,
 }:{
   referenceA4:number;
   instrument:InstrumentMode;
   setInstrument:(mode:InstrumentMode)=>void;
   t:Translate;
   notify:(message:string)=>void;
+  onGoalReached?:()=>void;
 }) {
+  const goalRef=useRef(onGoalReached);goalRef.current=onGoalReached;
   const [song,setSong] = useState<(ComposerEvent|null)[]>(loadSong);
   const [tempo,setTempo] = useState(loadTempo);
   const [volume,setVolume] = useState(loadVolume);
@@ -256,6 +269,7 @@ export default function ComposerMode({
   const [paletteOctave,setPaletteOctave] = useState(()=>instrument==='trombone'?3:4);
   const [selectedSlot,setSelectedSlot] = useState<number|null>(null);
   const [playing,setPlaying] = useState(false);
+  const [songSaved,setSongSaved]=useState(true);
   const [playingSlot,setPlayingSlot] = useState<number|null>(null);
   const [dragPreview,setDragPreview] = useState<{name:string;x:number;y:number}|null>(null);
   const [dropSlot,setDropSlot] = useState<number|null>(null);
@@ -272,10 +286,10 @@ export default function ComposerMode({
   const clef = instrument === 'trombone' ? 'bass' : 'treble';
   const selected = selectedSlot === null ? null : song[selectedSlot];
 
-  useEffect(()=>{try{localStorage.setItem(BARS_KEY,JSON.stringify(song));}catch{/* Keep editing this session. */}},[song]);
-  useEffect(()=>{try{localStorage.setItem(TEMPO_KEY,String(tempo));}catch{/* Keep tempo this session. */}},[tempo]);
-  useEffect(()=>{try{localStorage.setItem(VOLUME_KEY,String(volume));}catch{/* Keep volume this session. */}},[volume]);
-  useEffect(()=>{try{localStorage.setItem(TIME_SIGNATURE_KEY,String(timeSignature));}catch{/* Keep meter this session. */}},[timeSignature]);
+  useEffect(()=>{setSongSaved(sessionDraft.persist(BARS_KEY,song,()=>localStorage.setItem(BARS_KEY,JSON.stringify(song))))},[song]);
+  useEffect(()=>{sessionDraft.persist(TEMPO_KEY,tempo,()=>localStorage.setItem(TEMPO_KEY,String(tempo)))},[tempo]);
+  useEffect(()=>{sessionDraft.persist(VOLUME_KEY,volume,()=>localStorage.setItem(VOLUME_KEY,String(volume)))},[volume]);
+  useEffect(()=>{sessionDraft.persist(TIME_SIGNATURE_KEY,timeSignature,()=>localStorage.setItem(TIME_SIGNATURE_KEY,String(timeSignature)))},[timeSignature]);
   useEffect(()=>()=>{playSessionRef.current+=1;if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);if(autoScrollFrameRef.current!==undefined)window.cancelAnimationFrame(autoScrollFrameRef.current);audioRef.current?.pause();if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);},[]);
 
   const clearAudio=()=>{
@@ -392,6 +406,7 @@ export default function ComposerMode({
         const soundingNotes=song.filter(item=>item&&!item.rest&&item.pitch!==null).length;
         const soundingBars=new Set(song.flatMap((item,index)=>item&&!item.rest&&item.pitch!==null?[Math.floor(index/SLOTS_PER_BAR)]:[])).size;
         recordReward({kind:'melody',notes:soundingNotes,bars:soundingBars});
+        if(soundingNotes>=2)goalRef.current?.();
         if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);
         timerRef.current=undefined;
         setPlaying(false);
@@ -459,6 +474,7 @@ export default function ComposerMode({
           <div><h1>{t('buildTune')}</h1><p>{t('composerHint')}</p></div>
         </div>
 
+        {!songSaved&&<p className="notice" role="alert" data-testid="status-composer-unsaved">{t('composerSavingUnavailable')}</p>}
         <div className="composer-instrument">
           <label htmlFor="composer-instrument">{t('instrumentAndClef')}</label>
           <select id="composer-instrument" value={instrument} onChange={event=>{const next=event.target.value as InstrumentMode;stop();setInstrument(next);setPaletteOctave(next==='trombone'?3:4);}} data-testid="select-composer-instrument">
