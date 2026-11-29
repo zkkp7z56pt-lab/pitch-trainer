@@ -4,38 +4,74 @@ import { autoCorrelate } from '@/lib/pitch-detection';
 import type { Translate } from '@/lib/locales';
 
 type InstrumentMode='trombone'|'trumpet'|'euphonium'|'horn';
-type EchoNote={writtenMidi:number;soundingMidi:number;solfege:string};
+type NoteOption={enabled:boolean;octave:number};
+type EchoPitch={pitchClass:number;octave:number};
+type EchoNote={pitchClass:number;writtenMidi:number;soundingMidi:number;solfege:string};
 type Phase='idle'|'playing'|'answering'|'complete'|'denied'|'unsupported'|'error';
 const NOTES=['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'];
 const KEY='trombone-echo-pitches';
 const DEFAULT=[0,2,4,5,7];
 const OFFSET:Record<InstrumentMode,number>={trombone:0,trumpet:2,euphonium:14,horn:7};
 
-function loadPitches() {
+function defaultOptions(instrument:InstrumentMode):NoteOption[] {
+  const octave=instrument==='trombone'?3:4;
+  return NOTES.map((_,pitchClass)=>({enabled:DEFAULT.includes(pitchClass),octave}));
+}
+function loadOptions(instrument:InstrumentMode):NoteOption[] {
   try {
     const value=JSON.parse(localStorage.getItem(KEY)||'null');
     if(Array.isArray(value)){
-      const valid=value.filter((n):n is number=>Number.isInteger(n)&&n>=0&&n<12);
-      return [...new Set(valid)];
+      const defaultOctave=instrument==='trombone'?3:4;
+      if(value.every(item=>typeof item==='number')){
+        const selected=new Set(value.filter((n):n is number=>Number.isInteger(n)&&n>=0&&n<12));
+        return NOTES.map((_,pitchClass)=>({enabled:selected.has(pitchClass),octave:defaultOctave}));
+      }
+      return NOTES.map((_,pitchClass)=>{
+        const saved=value[pitchClass] as Partial<NoteOption>|undefined;
+        const savedOctave=saved?.octave;
+        return {
+          enabled:typeof saved?.enabled==='boolean'?saved.enabled:DEFAULT.includes(pitchClass),
+          octave:typeof savedOctave==='number'&&Number.isInteger(savedOctave)&&savedOctave>=2&&savedOctave<=6?savedOctave:defaultOctave
+        };
+      });
     }
   } catch { /* Use the child-friendly starting set when storage is unavailable. */ }
-  return DEFAULT;
+  return defaultOptions(instrument);
 }
-function makePhrase(pcs:number[],length:number,instrument:InstrumentMode):EchoNote[] {
-  const base=instrument==='trombone'?48:60;
+function makePhrase(pitches:EchoPitch[],length:number,instrument:InstrumentMode):EchoNote[] {
   const phrase:EchoNote[]=[];
   for(let i=0;i<length;i++){
-    const available=pcs.filter(pc=>pc!==phrase[i-1]?.writtenMidi%12);
-    const pc=available[Math.floor(Math.random()*available.length)];
-    const writtenMidi=base+pc;
-    phrase.push({writtenMidi,soundingMidi:writtenMidi-OFFSET[instrument],solfege:NOTES[pc]});
+    const available=pitches.filter(note=>note.pitchClass!==phrase[i-1]?.pitchClass);
+    const chosen=available[Math.floor(Math.random()*available.length)];
+    const writtenMidi=12*(chosen.octave+1)+chosen.pitchClass;
+    phrase.push({pitchClass:chosen.pitchClass,writtenMidi,soundingMidi:writtenMidi-OFFSET[instrument],solfege:NOTES[chosen.pitchClass]});
   }
   return phrase;
 }
 function frequencyFor(midi:number,a4:number){return a4*Math.pow(2,(midi-69)/12)}
 
+function EchoStaffNote({pitchClass,octave,clef}:{pitchClass:number;octave:number;clef:'bass'|'treble'}) {
+  const letterByPitchClass=[0,0,1,2,2,3,3,4,5,5,6,6];
+  const bottomStep=clef==='bass'?18:30;
+  const step=octave*7+letterByPitchClass[pitchClass];
+  const topStep=bottomStep+8;
+  const yFor=(staffStep:number)=>57.6-(staffStep-bottomStep)*2.2;
+  const lines=Array.from({length:5},(_,index)=>bottomStep+index*2);
+  const ledgerSteps:number[]=[];
+  if(step>topStep)for(let value=topStep+2;value<=step;value+=2)ledgerSteps.push(value);
+  if(step<bottomStep)for(let value=bottomStep-2;value>=step;value-=2)ledgerSteps.push(value);
+  const accidental=pitchClass===1||pitchClass===6?'♯':[3,8,10].includes(pitchClass)?'♭':'';
+  return <svg className="echo-note-staff" viewBox="0 0 88 86" aria-hidden="true">
+    {lines.map(line=><line key={line} x1="25" x2="82" y1={yFor(line)} y2={yFor(line)}/>)}
+    {ledgerSteps.map(line=><line key={`ledger-${line}`} x1="47" x2="64" y1={yFor(line)} y2={yFor(line)}/>)}
+    {accidental&&<text x="38" y={yFor(step)+3.5}>{accidental}</text>}
+    <ellipse cx="56" cy={yFor(step)} rx="5.8" ry="4.1" transform={`rotate(-18 56 ${yFor(step)})`}/>
+    <line x1="61" x2="61" y1={yFor(step)} y2={yFor(step)-21}/>
+  </svg>;
+}
+
 export default function EchoMode({instrument,referenceA4,t}:{instrument:InstrumentMode;referenceA4:number;t:Translate}) {
-  const [allowed,setAllowed]=useState<number[]>(loadPitches);
+  const [noteOptions,setNoteOptions]=useState<NoteOption[]>(()=>loadOptions(instrument));
   const [phrase,setPhrase]=useState<EchoNote[]>([]);
   const [length,setLength]=useState(2);
   const [progress,setProgress]=useState(0);
@@ -57,7 +93,22 @@ export default function EchoMode({instrument,referenceA4,t}:{instrument:Instrume
   const a4Ref=useRef(referenceA4);a4Ref.current=referenceA4;
   const instrumentRef=useRef(instrument);instrumentRef.current=instrument;
 
-  useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(allowed))}catch{/* Selection remains available for this session. */}},[allowed]);
+  const selectedNotes=noteOptions.flatMap((option,pitchClass)=>option.enabled?[{pitchClass,octave:option.octave}]:[]);
+  const clef=instrument==='trombone'?'bass':'treble';
+  const availableOctaves=instrument==='trombone'?[2,3,4,5]:[3,4,5];
+  useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(noteOptions))}catch{/* Selection remains available for this session. */}},[noteOptions]);
+  useEffect(()=>{
+    const fallbackOctave=instrument==='trombone'?3:4;
+    setNoteOptions(current=>{
+      let changed=false;
+      const next=current.map(option=>{
+        if(availableOctaves.includes(option.octave))return option;
+        changed=true;
+        return {...option,octave:fallbackOctave};
+      });
+      return changed?next:current;
+    });
+  },[instrument]);
 
   const clearTimers=useCallback(()=>{timersRef.current.forEach(window.clearTimeout);timersRef.current=[]},[]);
   const closeAudio=useCallback(()=>{
@@ -77,12 +128,13 @@ export default function EchoMode({instrument,referenceA4,t}:{instrument:Instrume
         const timer=window.setTimeout(()=>{
           if(phaseRef.current!=='playing')return;
           setPlayingIndex(index);
-          const oscillator=ctx.createOscillator(),gain=ctx.createGain();
-          oscillator.type='triangle';oscillator.frequency.value=frequencyFor(note.soundingMidi,a4Ref.current);
-          gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.18,ctx.currentTime+.035);
-          gain.gain.setTargetAtTime(.0001,ctx.currentTime+duration*.65,.07);
-          oscillator.connect(gain);gain.connect(ctx.destination);oscillator.start();oscillator.stop(ctx.currentTime+duration);
-          oscillator.onended=()=>{oscillator.disconnect();gain.disconnect()};
+           const oscillator=ctx.createOscillator(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+           oscillator.type='sawtooth';oscillator.frequency.value=frequencyFor(note.soundingMidi,a4Ref.current);
+           filter.type='lowpass';filter.frequency.value=850;filter.Q.value=.7;
+           gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.42,ctx.currentTime+.035);
+           gain.gain.setTargetAtTime(.0001,ctx.currentTime+duration*.65,.07);
+           oscillator.connect(filter);filter.connect(gain);gain.connect(ctx.destination);oscillator.start();oscillator.stop(ctx.currentTime+duration);
+           oscillator.onended=()=>{oscillator.disconnect();filter.disconnect();gain.disconnect()};
         },index*gap);
         timersRef.current.push(timer);
       });
@@ -153,19 +205,24 @@ export default function EchoMode({instrument,referenceA4,t}:{instrument:Instrume
   };
 
   const start=async()=>{
-    if(allowed.length<2){setPhase('idle');setStatus(t('echoNeedTwo'));return}
-    const notes=makePhrase(allowed,2,instrument);phraseRef.current=notes;setPhrase(notes);setLength(2);setProgress(0);progressRef.current=0;
+    if(selectedNotes.length<2){setPhase('idle');setStatus(t('echoNeedTwo'));return}
+    const notes=makePhrase(selectedNotes,2,instrument);phraseRef.current=notes;setPhrase(notes);setLength(2);setProgress(0);progressRef.current=0;
     const ctx=await beginListening();if(ctx)void playPhrase(notes,ctx);
   };
   const replay=()=>{if(contextRef.current&&phrase.length)void playPhrase(phrase,contextRef.current)};
    const retry=()=>{setProgress(0);progressRef.current=0;stableRef.current=0;wrongRef.current=0;releaseRef.current=0;if(contextRef.current){setPhase('answering');setStatus(t('echoTryAgain'));busyRef.current=false}};
   const nextRound=()=>{
-    const nextLength=Math.min(5,length+1),notes=makePhrase(allowed,nextLength,instrument);
+    const nextLength=Math.min(5,length+1),notes=makePhrase(selectedNotes,nextLength,instrument);
     setLength(nextLength);phraseRef.current=notes;setPhrase(notes);progressRef.current=0;setProgress(0);stableRef.current=0;
     if(contextRef.current)void playPhrase(notes,contextRef.current);
   };
    const stop=()=>{closeAudio();setPhrase([]);phraseRef.current=[];setLength(2);setProgress(0);progressRef.current=0;setPhase('idle');setStatus(t('echoStopped'))};
-   const togglePitch=(pc:number)=>setAllowed(current=>current.includes(pc)?current.length<=2?current:current.filter(item=>item!==pc):[...current,pc].sort((a,b)=>a-b));
+   const togglePitch=(pitchClass:number)=>setNoteOptions(current=>{
+     const count=current.filter(option=>option.enabled).length;
+     if(current[pitchClass].enabled&&count<=2)return current;
+     return current.map((option,index)=>index===pitchClass?{...option,enabled:!option.enabled}:option);
+   });
+   const changeOctave=(pitchClass:number,octave:number)=>setNoteOptions(current=>current.map((option,index)=>index===pitchClass?{...option,octave}:option));
   const listening=['playing','answering','complete'].includes(phase);
 
   return <div className="page-wrap echo-page">
@@ -182,7 +239,7 @@ export default function EchoMode({instrument,referenceA4,t}:{instrument:Instrume
         {listening&&<div className={`echo-input-indicator ${detected?'sound':''}`} data-testid="status-echo-microphone"><span/><span>{detected?t('echoSoundDetected'):t('echoWaitingSound')}</span></div>}
         <div className="echo-actions">
           {phase==='idle'||phase==='denied'||phase==='unsupported'||phase==='error'
-            ?<button className="button primary" onClick={()=>void start()} disabled={allowed.length<2} data-testid="button-echo-start"><Mic size={17}/>{phase==='idle'?t('echoStart'):t('echoTryMic')}</button>
+           ?<button className="button primary" onClick={()=>void start()} disabled={selectedNotes.length<2} data-testid="button-echo-start"><Mic size={17}/>{phase==='idle'?t('echoStart'):t('echoTryMic')}</button>
             :<button className="button danger" onClick={stop} data-testid="button-echo-stop"><MicOff size={17}/>{t('echoStop')}</button>}
           {phrase.length>0&&contextRef.current&&<button className="button" onClick={replay} disabled={phase==='playing'} data-testid="button-echo-replay"><Volume2 size={17}/>{t('echoReplay')}</button>}
           {phrase.length>0&&contextRef.current&&<button className="button" onClick={retry} disabled={phase==='playing'} data-testid="button-echo-retry"><RotateCcw size={16}/>{t('echoRetry')}</button>}
@@ -191,14 +248,23 @@ export default function EchoMode({instrument,referenceA4,t}:{instrument:Instrume
         <div className="echo-rule"><span>{t('echoNoButtons')}</span></div>
       </section>
       <aside className="card echo-settings">
-        <div className="echo-settings-heading"><div><div className="eyebrow">{t('echoPitchSet')}</div><h2>{t('echoChooseNotes')}</h2></div><span className="echo-count" data-testid="value-echo-selected">{allowed.length}</span></div>
+         <div className="echo-settings-heading"><div><div className="eyebrow">{t('echoPitchSet')}</div><h2>{t('echoChooseNotes')}</h2></div><span className="echo-count" data-testid="value-echo-selected">{selectedNotes.length}</span></div>
         <p>{t('echoChooseHint')}</p>
         <div className="echo-note-grid" role="group" aria-label={t('echoPitchSet')}>
-           {NOTES.map((name,pc)=><button type="button" className={`echo-note ${allowed.includes(pc)?'selected':''}`} key={name} aria-pressed={allowed.includes(pc)} disabled={phase==='playing'||phase==='answering'||(allowed.includes(pc)&&allowed.length<=2)} onClick={()=>togglePitch(pc)} data-testid={`button-echo-pitch-${pc}`}>
-            <span className="echo-note-dot"/><strong>{name}</strong>
-          </button>)}
+          {NOTES.map((name,pitchClass)=>{
+            const option=noteOptions[pitchClass];
+            const locked=option.enabled&&selectedNotes.length<=2;
+            const selectionDisabled=phase==='playing'||phase==='answering';
+            return <div className={`echo-note-card ${option.enabled?'selected':''}`} key={name}>
+              <button type="button" className="echo-note-toggle" aria-label={t('echoToggleNote',{note:name})} aria-pressed={option.enabled} disabled={selectionDisabled||locked} onClick={()=>togglePitch(pitchClass)} data-testid={`button-echo-pitch-${pitchClass}`}>
+                <EchoStaffNote pitchClass={pitchClass} octave={option.octave} clef={clef}/>
+                <strong>{name}</strong>
+              </button>
+              <label className="echo-note-octave"><span>{t('octave')}</span><select aria-label={t('echoOctaveForNote',{note:name})} value={option.octave} disabled={selectionDisabled} onChange={event=>changeOctave(pitchClass,Number(event.target.value))} data-testid={`select-echo-octave-${pitchClass}`}>{availableOctaves.map(octave=><option key={octave} value={octave}>{octave}</option>)}</select></label>
+            </div>;
+          })}
         </div>
-        {allowed.length<2&&<div className="echo-warning" role="alert" data-testid="status-echo-selection">{t('echoNeedTwo')}</div>}
+        {selectedNotes.length<2&&<div className="echo-warning" role="alert" data-testid="status-echo-selection">{t('echoNeedTwo')}</div>}
         <div className="echo-instrument-note"><span>{t('echoInstrument')}</span><strong>{instrument==='trombone'?t('tromboneBass'):instrument==='trumpet'?t('trumpetBbTreble'):instrument==='euphonium'?t('euphoniumBbTreble'):t('frenchHornTreble')}</strong><small>{instrument==='trombone'?t('soundsAsWritten'):instrument==='trumpet'?t('trumpetSoundsLower'):instrument==='euphonium'?t('euphoniumSoundsLower'):t('hornSoundsLower')}</small></div>
         <div className="echo-instrument-note"><span>{t('referenceTuning')}</span><strong>{referenceA4} Hz</strong></div>
       </aside>
