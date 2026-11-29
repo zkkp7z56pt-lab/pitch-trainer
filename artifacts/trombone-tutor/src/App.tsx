@@ -7,6 +7,12 @@ import { Link, Route, Switch, Router as WouterRouter, useLocation } from 'wouter
 import { Activity, ArrowRight, AudioLines, BookOpen, Check, CircleHelp, Disc3, Home, Library, ListMusic, Mic, MicOff, Minus, Music2, Play, Plus, RotateCcw, Settings as SettingsIcon, Share2, Square, Target, Trash2, Volume2, X } from 'lucide-react';
 import ComposerMode from '@/components/composer-mode';
 import EchoMode from '@/components/echo-mode';
+import MiniMissions from '@/components/mini-missions';
+import '@/components/learning-navigation.css';
+import {recordReward,useRewards} from '@/hooks/use-rewards';
+import {levelFor,PitchRewardTracker,totalXp} from '@/lib/reward-model';
+import {studentRankForLevel} from '@/lib/student-ranks';
+import {AudioAttempt} from '@/lib/audio-attempt';
 import { autoCorrelate } from '@/lib/pitch-detection';
 import { getTranslator, isLanguageCode, LANGUAGE_OPTIONS, type LanguageCode, type Translate } from '@/lib/locales';
 
@@ -97,15 +103,38 @@ function App() {
 }
  function Shell({settings,setReferenceA4,instrument,setInstrument,language,setLanguage,t,notify,record}:{settings:UserSettings;setReferenceA4:(referenceA4:number)=>void;instrument:InstrumentMode;setInstrument:(mode:InstrumentMode)=>void;language:LanguageCode;setLanguage:(language:LanguageCode)=>void;t:Translate;notify:(s:string)=>void;record:(s:Partial<PracticeSession>)=>void}) {
  const [location]=useLocation();
+ const {progress}=useRewards();
+ const xp=totalXp(progress);
+ const studentLevel=levelFor(progress);
+ const studentRank=studentRankForLevel(studentLevel,language);
+ const previousXp=useRef(xp);
+ useEffect(()=>{
+   if(xp>previousXp.current){
+     const gained=xp-previousXp.current;
+     const gainedLevel=studentLevel>Math.floor(previousXp.current/100)+1;
+     notify(gainedLevel?t('rankUnlocked',{rank:studentRank,xp:gained}):t('missionReward',{xp:gained}));
+   }
+   previousXp.current=xp;
+ },[xp,studentLevel,studentRank,notify,t]);
   const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
    const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
    const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t}/>;
  return <div className="app-shell pitch-only-shell">
   <main className="main-area">
-         <header className="topbar pitch-only-topbar"><Brand t={t}/><nav className="mode-tabs" aria-label={t('modes')}><Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link><Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link><Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link></nav><label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label></header>
+   <header className="topbar pitch-only-topbar">
+     <Brand t={t}/>
+     <nav className="mode-tabs mission-enabled-tabs" aria-label={t('modes')}>
+       <Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link>
+       <Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link>
+       <Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link>
+        <Link href="/missions" className={`mode-tab ${location==='/missions'?'active':''}`} data-testid="link-mode-missions"><Target size={16}/> {t('miniMissions')} <span className="missions-beta-badge" data-testid="badge-missions-beta">{t('echoBeta')}</span><small title={t('levelLabel',{level:studentLevel})} data-testid="text-nav-rank">{studentRank}</small></Link>
+     </nav>
+     <label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label>
+   </header>
    <Switch>
      <Route path="/composer">{composer}</Route>
       <Route path="/echo">{echo}</Route>
+      <Route path="/missions"><MiniMissions language={language} t={t}/></Route>
     <Route path="/">{pitchTrainer}</Route>
     <Route path="/pitch">{pitchTrainer}</Route>
     <Route>{pitchTrainer}</Route>
@@ -164,6 +193,10 @@ function ReadingPage({settings,record,notify}:{settings:UserSettings;record:(s:P
  </div>;
 }
 function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,notify}:{settings:UserSettings;setReferenceA4:(referenceA4:number)=>void;instrument:InstrumentMode;setInstrument:(mode:InstrumentMode)=>void;t:Translate;record:(s:Partial<PracticeSession>)=>void;notify:(s:string)=>void}) {
+ const rewardTrackerRef=useRef(new PitchRewardTracker());
+ const microphoneAttempt=useRef(new AudioAttempt());
+ const referenceAttempt=useRef(new AudioAttempt());
+ const pendingReference=useRef<AudioContext|null>(null);
  const [micState,setMicState]=useState<'idle'|'live'|'denied'|'unsupported'|'error'>('idle');
   const [detected,setDetected]=useState(0);const [target,setTarget]=useState(instrument==='trumpet'?58:46);const [samplesSeen,setSamplesSeen]=useState(0);const [accurate,setAccurate]=useState(0);const [inputLevel,setInputLevel]=useState(0);const [needleCents,setNeedleCents]=useState(0);const [referencePlaying,setReferencePlaying]=useState(false);
    const streamRef=useRef<MediaStream|null>(null);const contextRef=useRef<AudioContext|null>(null);const heldToneRef=useRef<{context:AudioContext;oscillator:OscillatorNode;gain:GainNode}|null>(null);const rafRef=useRef(0);const started=useRef(0);const sampleCount=useRef(0);const goodCount=useRef(0);const smoothedCentsRef=useRef(0);const referenceA4Ref=useRef(settings.referenceA4);referenceA4Ref.current=settings.referenceA4;
@@ -171,6 +204,8 @@ function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,no
   const detectedMidi=detected?Math.round(69+12*Math.log2(detected/freqFor(69,settings.referenceA4))):null;
    const writtenOffset=instrument==='trombone'?0:instrument==='trumpet'?2:instrument==='horn'?7:14,writtenTarget=target+writtenOffset,writtenDetectedMidi=detectedMidi===null?null:detectedMidi+writtenOffset,clef=instrument==='trombone'?'bass':'treble';
   const stopHeldReference=useCallback(()=>{
+   referenceAttempt.current.cancel();
+   pendingReference.current?.close().catch(()=>{});pendingReference.current=null;
    const voice=heldToneRef.current;if(!voice)return;
    heldToneRef.current=null;setReferencePlaying(false);
    const now=voice.context.currentTime;
@@ -180,25 +215,32 @@ function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,no
   },[]);
   const toggleHeldReference=async()=>{
    if(heldToneRef.current){stopHeldReference();return}
+   if(pendingReference.current)return;
+   const request=referenceAttempt.current.begin();
    const AudioContextConstructor=window.AudioContext??(window as Window & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
     if(!AudioContextConstructor){notify(t('audioUnavailable'));return}
    let audioContext:AudioContext|undefined;
    try {
-    audioContext=new AudioContextConstructor({latencyHint:'interactive'});await audioContext.resume();
+    audioContext=new AudioContextConstructor({latencyHint:'interactive'});pendingReference.current=audioContext;await audioContext.resume();
+    if(!referenceAttempt.current.isCurrent(request)){void audioContext.close().catch(()=>{});return}
+    pendingReference.current=null;
     const oscillator=audioContext.createOscillator(),gain=audioContext.createGain(),filter=audioContext.createBiquadFilter();
     oscillator.type='sawtooth';oscillator.frequency.value=freqFor(target,settings.referenceA4);filter.type='lowpass';filter.frequency.value=850;
     gain.gain.setValueAtTime(.0001,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.14,audioContext.currentTime+.05);
     oscillator.connect(filter);filter.connect(gain);gain.connect(audioContext.destination);oscillator.start();
     heldToneRef.current={context:audioContext,oscillator,gain};setReferencePlaying(true);
    }catch{
-     audioContext?.close().catch(()=>{});notify(t('referenceStartFailed'));
+      audioContext?.close().catch(()=>{});
+      if(referenceAttempt.current.isCurrent(request)){pendingReference.current=null;notify(t('referenceStartFailed'))}
    }
   };
   const changeInstrument=(next:InstrumentMode)=>{setInstrument(next);setTarget(next==='trumpet'?58:46);stopHeldReference();smoothedCentsRef.current=0;setNeedleCents(0)};
-  const stopMic=useCallback(()=>{cancelAnimationFrame(rafRef.current);streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;contextRef.current?.close().catch(()=>{});contextRef.current=null;smoothedCentsRef.current=0;setNeedleCents(0);setDetected(0);setInputLevel(0);setMicState('idle')},[]);
- useEffect(()=>()=>{cancelAnimationFrame(rafRef.current);streamRef.current?.getTracks().forEach(t=>t.stop());contextRef.current?.close().catch(()=>{})},[]);
-  useEffect(()=>()=>{const voice=heldToneRef.current;if(voice){heldToneRef.current=null;try{voice.oscillator.stop()}catch{}voice.context.close().catch(()=>{})}},[]);
+   const stopMic=useCallback(()=>{microphoneAttempt.current.cancel();cancelAnimationFrame(rafRef.current);streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;contextRef.current?.close().catch(()=>{});contextRef.current=null;smoothedCentsRef.current=0;setNeedleCents(0);setDetected(0);setInputLevel(0);setMicState('idle')},[]);
+  useEffect(()=>()=>{microphoneAttempt.current.cancel();cancelAnimationFrame(rafRef.current);streamRef.current?.getTracks().forEach(t=>t.stop());contextRef.current?.close().catch(()=>{})},[]);
+   useEffect(()=>()=>{referenceAttempt.current.cancel();pendingReference.current?.close().catch(()=>{});pendingReference.current=null;const voice=heldToneRef.current;if(voice){heldToneRef.current=null;try{voice.oscillator.stop()}catch{}voice.context.close().catch(()=>{})}},[]);
  const begin=async()=>{
+   if(contextRef.current)return;
+   const request=microphoneAttempt.current.begin();
   const AudioContextConstructor=window.AudioContext??(window as Window & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
   if(!navigator.mediaDevices?.getUserMedia||!AudioContextConstructor){setMicState('unsupported');return}
   let stream:MediaStream|undefined;
@@ -206,9 +248,13 @@ function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,no
   try {
    audioContext=new AudioContextConstructor({latencyHint:'interactive'});contextRef.current=audioContext;
    await audioContext.resume();
-    stream=await navigator.mediaDevices.getUserMedia({audio:true});streamRef.current=stream;
+     if(!microphoneAttempt.current.isCurrent(request)){void audioContext.close().catch(()=>{});return}
+     stream=await navigator.mediaDevices.getUserMedia({audio:true});
+     if(!microphoneAttempt.current.isCurrent(request)){stream.getTracks().forEach(track=>track.stop());void audioContext.close().catch(()=>{});return}
+     streamRef.current=stream;
     if(audioContext.state!=='running')await audioContext.resume();
-    sampleCount.current=0;goodCount.current=0;smoothedCentsRef.current=0;setNeedleCents(0);setSamplesSeen(0);setAccurate(0);setDetected(0);setInputLevel(0);
+     if(!microphoneAttempt.current.isCurrent(request)){stream.getTracks().forEach(track=>track.stop());void audioContext.close().catch(()=>{});return}
+    sampleCount.current=0;goodCount.current=0;smoothedCentsRef.current=0;setNeedleCents(0);setSamplesSeen(0);setAccurate(0);setDetected(0);setInputLevel(0);rewardTrackerRef.current=new PitchRewardTracker();
    const source=audioContext.createMediaStreamSource(stream);
    const analyser=audioContext.createAnalyser();analyser.fftSize=4096;
    const silentOutput=audioContext.createGain();silentOutput.gain.value=0;
@@ -216,6 +262,7 @@ function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,no
     const buffer=new Float32Array(analyser.fftSize),sampleRate=audioContext.sampleRate;setMicState('live');started.current=Date.now();
    let lastRead=0;
    const loop=(now:number)=>{
+     if(!microphoneAttempt.current.isCurrent(request))return;
     if(now-lastRead>90){
      lastRead=now;analyser.getFloatTimeDomainData(buffer);
      let energy=0;for(let i=0;i<buffer.length;i++)energy+=buffer[i]*buffer[i];
@@ -224,11 +271,15 @@ function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,no
        if(f>35&&f<1200){
         setDetected(f);sampleCount.current++;
          const error=1200*Math.log2(f/freqFor(targetRef.current,referenceA4Ref.current));
+          rewardTrackerRef.current.sample(now,heldToneRef.current?null:String(targetRef.current),Math.abs(error)<=25,event=>{
+            recordReward(event);
+          });
         const smoothed=smoothedCentsRef.current+(error-smoothedCentsRef.current)*.22;
         smoothedCentsRef.current=smoothed;setNeedleCents(smoothed);
         if(Math.abs(error)<=25)goodCount.current++;
         setSamplesSeen(sampleCount.current);setAccurate(goodCount.current);
        }else{
+        rewardTrackerRef.current.sample(now,null,false,recordReward);
         setDetected(0);
         const smoothed=smoothedCentsRef.current*.82;
         smoothedCentsRef.current=smoothed;setNeedleCents(smoothed);
@@ -238,9 +289,12 @@ function PitchPage({settings,setReferenceA4,instrument,setInstrument,t,record,no
    };
    loop(0);
   }catch(e){
-   stream?.getTracks().forEach(track=>track.stop());streamRef.current=null;
-   audioContext?.close().catch(()=>{});contextRef.current=null;
-   setMicState((e as DOMException)?.name==='NotAllowedError'?'denied':'error')
+    stream?.getTracks().forEach(track=>track.stop());
+    audioContext?.close().catch(()=>{});
+    if(microphoneAttempt.current.isCurrent(request)){
+      streamRef.current=null;contextRef.current=null;
+      setMicState((e as DOMException)?.name==='NotAllowedError'?'denied':'error')
+    }
   }
  };
   const finish=()=>{if(micState==='live'){const accuracy=sampleCount.current?Math.round(goodCount.current/sampleCount.current*100):0;record({durationSeconds:Math.max(1,Math.floor((Date.now()-started.current)/1000)),pitchAccuracy:accuracy});stopMic();notify(t('practiceSaved',{accuracy}))}};

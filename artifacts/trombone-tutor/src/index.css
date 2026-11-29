@@ -783,6 +783,7 @@ button { cursor:pointer; }
 }
 .brand-name-line { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
 .brand-version { color: #8177c4; font: 900 10px 'Nunito',sans-serif; letter-spacing: .1px; }
+.missions-beta-badge { display:inline-flex; align-items:center; padding:2px 6px; border:1px solid #e2bd79; border-radius:999px; background:#fff1cc; color:#77551e; font:800 8px var(--app-font-mono); letter-spacing:.35px; line-height:1.2; text-transform:uppercase; white-space:nowrap; }
 .pitch-playground {
   display: inline-flex;
   align-items: center;

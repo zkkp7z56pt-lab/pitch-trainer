@@ -1,7 +1,9 @@
+import {recordReward} from '@/hooks/use-rewards';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Headphones, Mic, MicOff, Play, RotateCcw, Volume2 } from 'lucide-react';
 import { autoCorrelate } from '@/lib/pitch-detection';
 import type { Translate } from '@/lib/locales';
+import {AudioAttempt} from '@/lib/audio-attempt';
 
 type InstrumentMode='trombone'|'trumpet'|'euphonium'|'horn';
 type NoteOption={enabled:boolean;octave:number};
@@ -81,6 +83,7 @@ function EchoStaffNote({pitchClass,octave,clef}:{pitchClass:number;octave:number
 }
 
 export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instrument:InstrumentMode;setInstrument:(instrument:InstrumentMode)=>void;referenceA4:number;t:Translate}) {
+  const audioAttempt=useRef(new AudioAttempt());
   const [noteOptions,setNoteOptions]=useState<NoteOption[]>(()=>loadOptions(instrument));
   const [phrase,setPhrase]=useState<EchoNote[]>([]);
   const [length,setLength]=useState(2);
@@ -98,6 +101,7 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
   const timersRef=useRef<number[]>([]);
   const phraseRef=useRef<EchoNote[]>([]);
   const progressRef=useRef(0);
+  const rewardedRoundRef=useRef(false);
   const stableRef=useRef(0);
   const wrongRef=useRef(0);
   const releaseRef=useRef(0);
@@ -125,6 +129,7 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
 
   const clearTimers=useCallback(()=>{timersRef.current.forEach(window.clearTimeout);timersRef.current=[]},[]);
   const closeAudio=useCallback(()=>{
+    audioAttempt.current.cancel();phaseRef.current='idle';
     cancelAnimationFrame(rafRef.current);clearTimers();
     streamRef.current?.getTracks().forEach(track=>track.stop());streamRef.current=null;
     const ctx=contextRef.current;contextRef.current=null;if(ctx)void ctx.close().catch(()=>{});
@@ -133,9 +138,13 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
   useEffect(()=>()=>closeAudio(),[closeAudio]);
 
   const playPhrase=useCallback(async(notes:EchoNote[],ctx:AudioContext)=>{
-    clearTimers();busyRef.current=true;stableRef.current=0;wrongRef.current=0;releaseRef.current=0;smoothedCentsRef.current=null;setPitchCents(null);setPitchCorrect(false);setPhase('playing');setStatus(t('echoCountIn'));setProgress(0);progressRef.current=0;setPlayingIndex(-1);
+    if(ctx!==contextRef.current||ctx.state==='closed')return;
+    phaseRef.current='playing';
+    clearTimers();rewardedRoundRef.current=false;busyRef.current=true;stableRef.current=0;wrongRef.current=0;releaseRef.current=0;smoothedCentsRef.current=null;setPitchCents(null);setPitchCorrect(false);setPhase('playing');setStatus(t('echoCountIn'));setProgress(0);progressRef.current=0;setPlayingIndex(-1);
     try {
       if(ctx.state!=='running')await ctx.resume();
+      if(ctx!==contextRef.current)return;
+      if(ctx.state!=='running')throw new Error('Audio context did not resume');
       const beatMs=Math.round(60000/tempo),clickGap=beatMs,melodyStart=clickGap*4,gap=beatMs,duration=Math.min(beatMs*.82,680)/1000;
       for(let index=0;index<4;index++){
         const timer=window.setTimeout(()=>{if(phaseRef.current==='playing')playCountClick(ctx)},index*clickGap);
@@ -158,21 +167,27 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
       timersRef.current.push(window.setTimeout(()=>{
         if(phaseRef.current==='playing'){setPlayingIndex(-1);setPhase('answering');setStatus(t('echoYourTurn'));busyRef.current=false}
        },melodyStart+notes.length*gap+260));
-    }catch{setPhase('error');setStatus(t('echoSoundError'));busyRef.current=false}
+    }catch{if(ctx===contextRef.current){setPhase('error');setStatus(t('echoSoundError'));busyRef.current=false}}
   },[clearTimers,t,tempo]);
 
   const beginListening=async()=>{
+    if(contextRef.current)return null;
+    const request=audioAttempt.current.begin();
     const Ctx=window.AudioContext??(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
     if(!navigator.mediaDevices?.getUserMedia||!Ctx){setPhase('unsupported');setStatus(t('echoUnsupported'));return null}
     let ctx:AudioContext|undefined,stream:MediaStream|undefined;
     try{
       ctx=new Ctx({latencyHint:'interactive'});contextRef.current=ctx;
       await ctx.resume();
+      if(!audioAttempt.current.isCurrent(request)){void ctx.close().catch(()=>{});return null}
       stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      if(!audioAttempt.current.isCurrent(request)){stream.getTracks().forEach(track=>track.stop());void ctx.close().catch(()=>{});return null}
       streamRef.current=stream;if(ctx.state!=='running')await ctx.resume();
+      if(!audioAttempt.current.isCurrent(request)){stream.getTracks().forEach(track=>track.stop());void ctx.close().catch(()=>{});return null}
        const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser(),silentOutput=ctx.createGain();analyser.fftSize=4096;silentOutput.gain.value=0;source.connect(analyser);analyser.connect(silentOutput);silentOutput.connect(ctx.destination);
       const buffer=new Float32Array(analyser.fftSize);let last=0;
       const detect=(now:number)=>{
+        if(!audioAttempt.current.isCurrent(request))return;
         if(now-last>75){
           last=now;analyser.getFloatTimeDomainData(buffer);
           const frequency=autoCorrelate(buffer,ctx!.sampleRate);
@@ -196,7 +211,11 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
                   const timeout=window.setTimeout(()=>{
                     busyRef.current=false;
                     setPitchCorrect(false);setPitchCents(null);smoothedCentsRef.current=null;
-                    if(next>=phraseRef.current.length){setPhase('complete');setStatus(t('echoSuccess'))}
+                    if(next>=phraseRef.current.length){
+                       phaseRef.current='complete';
+                      if(!rewardedRoundRef.current){rewardedRoundRef.current=true;recordReward({kind:'echo',notes:phraseRef.current.length})}
+                      setPhase('complete');setStatus(t('echoSuccess'));
+                    }
                     else setStatus(t('echoKeepGoing'));
                   },650);timersRef.current.push(timeout);
                 }
@@ -220,7 +239,9 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
       };
       rafRef.current=requestAnimationFrame(detect);return ctx;
     }catch(error){
-      stream?.getTracks().forEach(track=>track.stop());streamRef.current=null;ctx?.close().catch(()=>{});contextRef.current=null;
+      stream?.getTracks().forEach(track=>track.stop());ctx?.close().catch(()=>{});
+      if(!audioAttempt.current.isCurrent(request))return null;
+      streamRef.current=null;contextRef.current=null;
       const denied=(error as DOMException)?.name==='NotAllowedError'||(error as DOMException)?.name==='PermissionDeniedError';
       setPhase(denied?'denied':'error');setStatus(denied?t('echoPermissionDenied'):t('echoMicError'));return null;
     }
