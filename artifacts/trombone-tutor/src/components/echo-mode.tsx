@@ -9,6 +9,7 @@ type EchoPitch={pitchClass:number;octave:number};
 type EchoNote={pitchClass:number;writtenMidi:number;soundingMidi:number;solfege:string};
 type Phase='idle'|'playing'|'answering'|'complete'|'denied'|'unsupported'|'error';
 const NOTES=['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'];
+const NOTE_COLOR_BY_PC=[0,0,2,4,4,5,5,7,9,9,11,11];
 const KEY='trombone-echo-pitches';
 const DEFAULT=[0,2,4,5,7];
 const OFFSET:Record<InstrumentMode,number>={trombone:0,trumpet:2,euphonium:14,horn:7};
@@ -304,7 +305,7 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
             const option=noteOptions[pitchClass];
             const locked=option.enabled&&selectedNotes.length<=2;
             const selectionDisabled=phase==='playing'||phase==='answering';
-            return <div className={`echo-note-card ${option.enabled?'selected':''}`} key={name}>
+            return <div className={`echo-note-card note-color-${NOTE_COLOR_BY_PC[pitchClass]} ${option.enabled?'selected':''}`} key={name}>
               <button type="button" className="echo-note-toggle" aria-label={t('echoToggleNote',{note:name})} aria-pressed={option.enabled} disabled={selectionDisabled||locked} onClick={()=>togglePitch(pitchClass)} data-testid={`button-echo-pitch-${pitchClass}`}>
                 <EchoStaffNote pitchClass={pitchClass} octave={option.octave} clef={clef}/>
                 <strong>{name}</strong>
