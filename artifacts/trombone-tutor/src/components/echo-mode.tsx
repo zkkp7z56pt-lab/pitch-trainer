@@ -4,8 +4,8 @@ import { Check, Headphones, Mic, MicOff, Play, RotateCcw, Volume2 } from 'lucide
 import { autoCorrelate } from '@/lib/pitch-detection';
 import type { Translate } from '@/lib/locales';
 import {AudioAttempt} from '@/lib/audio-attempt';
+import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from '@/lib/instrument-pitch';
 
-type InstrumentMode='trombone'|'trumpet'|'euphonium'|'horn';
 type NoteOption={enabled:boolean;octave:number};
 type EchoPitch={pitchClass:number;octave:number};
 type EchoNote={pitchClass:number;writtenMidi:number;soundingMidi:number;solfege:string};
@@ -14,7 +14,6 @@ const NOTES=['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si�
 const NOTE_COLOR_BY_PC=[0,0,2,4,4,5,5,7,9,9,11,11];
 const KEY='trombone-echo-pitches';
 const DEFAULT=[0,2,4,5,7];
-const OFFSET:Record<InstrumentMode,number>={trombone:0,trumpet:2,euphonium:14,horn:7};
 
 function defaultOptions(instrument:InstrumentMode):NoteOption[] {
   const octave=instrument==='trombone'?3:4;
@@ -47,11 +46,10 @@ function makePhrase(pitches:EchoPitch[],length:number,instrument:InstrumentMode)
     const available=pitches.filter(note=>note.pitchClass!==phrase[i-1]?.pitchClass);
     const chosen=available[Math.floor(Math.random()*available.length)];
     const writtenMidi=12*(chosen.octave+1)+chosen.pitchClass;
-    phrase.push({pitchClass:chosen.pitchClass,writtenMidi,soundingMidi:writtenMidi-OFFSET[instrument],solfege:NOTES[chosen.pitchClass]});
+    phrase.push({pitchClass:chosen.pitchClass,writtenMidi,soundingMidi:toSoundingMidi(writtenMidi,instrument),solfege:NOTES[chosen.pitchClass]});
   }
   return phrase;
 }
-function frequencyFor(midi:number,a4:number){return a4*Math.pow(2,(midi-69)/12)}
 function playCountClick(ctx:AudioContext){
   const oscillator=ctx.createOscillator(),gain=ctx.createGain();
   oscillator.type='sine';oscillator.frequency.value=1250;
@@ -155,7 +153,7 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
           if(phaseRef.current!=='playing')return;
           setPlayingIndex(index);
            const oscillator=ctx.createOscillator(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
-           oscillator.type='sawtooth';oscillator.frequency.value=frequencyFor(note.soundingMidi,a4Ref.current);
+           oscillator.type='sawtooth';oscillator.frequency.value=frequencyForMidi(note.soundingMidi,a4Ref.current);
            filter.type='lowpass';filter.frequency.value=850;filter.Q.value=.7;
            gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.72,ctx.currentTime+.035);
            gain.gain.setTargetAtTime(.0001,ctx.currentTime+duration*.65,.07);
@@ -195,7 +193,7 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
             setDetected(true);
             if(phaseRef.current==='answering'&&!busyRef.current){
               const note=phraseRef.current[progressRef.current];
-              const midi=69+12*Math.log2(frequency/frequencyFor(69,a4Ref.current));
+              const midi=69+12*Math.log2(frequency/frequencyForMidi(69,a4Ref.current));
               releaseRef.current=0;
               const cents=(midi-note.soundingMidi)*100;
               const smoothed=smoothedCentsRef.current===null?cents:smoothedCentsRef.current+(cents-smoothedCentsRef.current)*.15;

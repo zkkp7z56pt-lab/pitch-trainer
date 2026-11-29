@@ -3,8 +3,8 @@ import { Music2, Play, Square, Trash2 } from 'lucide-react';
 import type { Translate } from '@/lib/locales';
 import {recordReward} from '@/hooks/use-rewards';
 import {MAX_BARS,SLOTS_PER_BAR,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
+import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from '@/lib/instrument-pitch';
 
-type InstrumentMode = 'trombone'|'trumpet'|'euphonium'|'horn';
 type Accidental = 'natural'|'sharp'|'flat';
 type Duration = 'eighth'|'quarter'|'half';
 type TimeSignature = 2|3|4;
@@ -135,7 +135,6 @@ function staffStep(pitch:number) {
 
 function createMelodyWav(song:(ComposerEvent|null)[],tempo:number,referenceA4:number,instrument:InstrumentMode,volume:number,timeSignature:TimeSignature) {
   const sampleRate=22050;
-  const transposition=instrument==='trumpet'?2:instrument==='euphonium'?14:instrument==='horn'?7:0;
   const volumeScale=volume/100;
   const beatFrames=Math.round(sampleRate*60/tempo);
   const countInFrames=beatFrames*timeSignature;
@@ -164,8 +163,8 @@ function createMelodyWav(song:(ComposerEvent|null)[],tempo:number,referenceA4:nu
     const eventFrames=frameCounts[index];
     if(item&&!item.rest&&item.pitch!==null){
       const accidentalSemitones=item.accidental==='sharp'?1:item.accidental==='flat'?-1:0;
-      const midi=item.pitch+accidentalSemitones-transposition;
-      const frequency=referenceA4*Math.pow(2,(midi-69)/12);
+       const midi=toSoundingMidi(item.pitch+accidentalSemitones,instrument);
+       const frequency=frequencyForMidi(midi,referenceA4);
       const soundingFrames=Math.floor(eventFrames*.9);
       const releaseFrames=Math.max(1,Math.round(sampleRate*.11));
       const attackFrames=Math.max(1,Math.round(sampleRate*.014));

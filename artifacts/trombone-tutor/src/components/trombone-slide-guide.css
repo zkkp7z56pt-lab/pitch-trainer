@@ -1,0 +1,32 @@
+.trombone-slide-guide {
+  position:relative;
+  max-width:560px;
+  margin:14px auto 0;
+  padding:14px 16px 12px;
+  border:1px solid #e1d9ef;
+  border-radius:18px;
+  background:linear-gradient(135deg,#f8f6ff,#fff9ed);
+  color:#403e72;
+  text-align:left;
+}
+.slide-guide-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.slide-guide-heading > div { display:grid; gap:3px; }
+.slide-guide-heading > div > span { color:#7c72a0; font:800 10px var(--app-font-mono); letter-spacing:.8px; text-transform:uppercase; }
+.slide-guide-heading strong { color:#514b91; font:800 15px var(--app-font-sans); }
+.slide-guide-heading small { color:#837c91; font-size:10px; font-weight:700; text-align:right; }
+.slide-guide-scale { position:relative; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; margin:15px 4px 0; }
+.slide-guide-rail { position:absolute; z-index:0; top:8px; left:7.2%; right:7.2%; height:3px; border-radius:99px; background:#ded8ed; }
+.slide-guide-position { position:relative; z-index:1; display:grid; justify-items:center; gap:5px; color:#9b95a9; font:800 11px var(--app-font-mono); }
+.slide-guide-dot { width:17px; height:17px; border:2px solid #c9c1dc; border-radius:50%; background:#fff; }
+.slide-guide-position.possible .slide-guide-dot { border-color:#e6b74e; background:#fff3c8; }
+.slide-guide-position.recommended .slide-guide-dot { border-color:#6f62c9; background:#6f62c9; box-shadow:0 0 0 4px #e6e1ff; }
+.slide-guide-position.recommended { color:#514b91; }
+.slide-guide-number { line-height:1; }
+.slide-guide-endpoints { display:flex; justify-content:space-between; margin:4px 2px 0; color:#8a839a; font:700 9px var(--app-font-mono); text-transform:uppercase; }
+.slide-guide-alternates { margin:9px 0 0; color:#6f5b2c; font-size:11px; font-weight:800; line-height:1.35; }
+.slide-guide-hint { margin:7px 0 0; color:#77718a; font-size:10px; line-height:1.4; }
+@media(max-width:600px) {
+  .trombone-slide-guide { margin-top:12px; padding:12px 10px 10px; }
+  .slide-guide-heading strong { font-size:14px; }
+  .slide-guide-position { font-size:10px; }
+}
