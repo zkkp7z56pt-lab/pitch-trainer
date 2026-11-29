@@ -17,7 +17,7 @@ type DragState = {
   active:boolean;
 };
 
-const SLOT_COUNT = 8;
+const SLOT_COUNT = 16;
 const NOTE_NAMES = ['Do','Re','Mi','Fa','Sol','La','Si','Do'];
 const DEGREES = [0,2,4,5,7,9,11,12];
 const NOTE_COLOR_BY_PC: Record<number,number> = {0:0,2:2,4:4,5:5,7:7,9:9,11:11};
@@ -55,8 +55,8 @@ function loadSong(): (ComposerEvent|null)[] {
   try {
     const saved = localStorage.getItem(NOTES_KEY);
     const items = saved ? JSON.parse(saved) : null;
-    if (!Array.isArray(items) || items.length !== SLOT_COUNT) return emptySong();
-    return items.map(item => {
+    if (!Array.isArray(items) || (items.length !== 8 && items.length !== SLOT_COUNT)) return emptySong();
+    const loaded = items.map(item => {
       if (item === null) return null;
       if (typeof item === 'number') {
         return {pitch:item,accidental:'natural',duration:'quarter',rest:false};
@@ -75,6 +75,7 @@ function loadSong(): (ComposerEvent|null)[] {
       };
       return null;
     });
+    return [...loaded,...Array.from({length:SLOT_COUNT-loaded.length},()=>null)];
   } catch {
     // Keep a clean, editable song if saved browser data is invalid.
   }
@@ -186,8 +187,8 @@ function ComposerStaff({song,clef,timeSignature,t}:{song:(ComposerEvent|null)[];
   const beatsBefore=(index:number)=>song.slice(0,index).reduce((beats,item)=>beats+durationInBeats(item?.duration),0);
   return (
     <div className="composer-staves" aria-label={t(clef==='bass'?'bassStaffSong':'trebleStaffSong')}>
-      {[0,4].map(start => (
-        <svg key={start} className="composer-staff" viewBox="0 0 560 132" role="img" aria-label={t(clef==='bass'?'bassStaffMeasures':'trebleStaffMeasures',{first:start+1,last:start+4})}>
+      {Array.from({length:Math.ceil(song.length/4)},(_,system)=>system*4).map(start => (
+        <svg key={start} className="composer-staff" viewBox="0 0 560 132" role="img" aria-label={t(clef==='bass'?'bassStaffMeasures':'trebleStaffMeasures',{first:start+1,last:Math.min(start+4,song.length)})}>
           {lines.map(y=><line key={y} x1="24" y1={y} x2="544" y2={y} stroke="#817b91" strokeWidth="1.4"/>)}
           <text x="31" y="88" className="composer-clef">{clef === 'bass' ? '𝄢' : '𝄞'}</text>
           <text x="91" y="57" textAnchor="middle" className="composer-time-signature">{timeSignature}</text>
@@ -369,23 +370,25 @@ export default function ComposerMode({
       notify(t('addNoteBeforePlaying'));
       return;
     }
+    const lastFilledSlot=song.reduce((last,item,index)=>item?index:last,-1);
+    const playbackSong=song.slice(0,lastFilledSlot+1);
     const session=++playSessionRef.current;
     const millisecondsPerBeat=60000/tempo;
     let index=0;
     const playNext=()=>{
       if (session!==playSessionRef.current) return;
-      if (index>=SLOT_COUNT) {
+      if (index>=playbackSong.length) {
         timerRef.current=undefined;
         return;
       }
       const currentIndex=index++;
-      const item=song[currentIndex];
+      const item=playbackSong[currentIndex];
       const duration=durationInBeats(item?.duration);
       setPlayingSlot(currentIndex);
       timerRef.current=window.setTimeout(playNext,millisecondsPerBeat*duration);
     };
     try {
-      const audioUrl=URL.createObjectURL(createMelodyWav(song,tempo,referenceA4,instrument,volume,timeSignature));
+      const audioUrl=URL.createObjectURL(createMelodyWav(playbackSong,tempo,referenceA4,instrument,volume,timeSignature));
       const audio=new Audio();
       audio.preload='auto';
       audio.src=audioUrl;

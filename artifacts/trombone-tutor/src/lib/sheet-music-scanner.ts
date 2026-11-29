@@ -24,7 +24,7 @@ type NoteCandidate = {
 };
 type LocatedNote = NoteCandidate & { pitch: number };
 
-const MAX_IMPORTED_NOTES = 8;
+const MAX_IMPORTED_NOTES = 16;
 const NATURAL_SEMITONES = [0, 2, 4, 5, 7, 9, 11];
 
 function grayscalePixels(image: ImageData) {
@@ -221,14 +221,30 @@ function locateNoteHeads(
     if (gray[index] <= threshold) mask[index] = 1;
   }
 
-  const lineMargin = Math.max(1, Math.ceil(Math.max(...staff.thicknesses) / 2));
-  for (const lineY of staff.rows) {
-    const from = Math.max(0, Math.round(lineY) - lineMargin);
-    const to = Math.min(height - 1, Math.round(lineY) + lineMargin);
-    for (let y = from; y <= to; y++) mask.fill(0, y * width, (y + 1) * width);
+  const spacing = staff.spacing;
+  const searchRadius = Math.max(2, Math.min(7, Math.round(spacing * 0.16)));
+  for (let lineIndex = 0; lineIndex < staff.rows.length; lineIndex++) {
+    const lineY = staff.rows[lineIndex];
+    const removeRadius = Math.max(1, Math.ceil(staff.thicknesses[lineIndex] / 2));
+    for (let x = 0; x < width; x++) {
+      let bestY = Math.round(lineY);
+      let bestInk = Infinity;
+      for (let y = Math.max(0, Math.round(lineY) - searchRadius); y <= Math.min(height - 1, Math.round(lineY) + searchRadius); y++) {
+        let ink = 0;
+        for (let neighborX = Math.max(0, x - 2); neighborX <= Math.min(width - 1, x + 2); neighborX++) {
+          ink += gray[y * width + neighborX];
+        }
+        if (ink < bestInk) {
+          bestInk = ink;
+          bestY = y;
+        }
+      }
+      for (let y = Math.max(0, bestY - removeRadius); y <= Math.min(height - 1, bestY + removeRadius); y++) {
+        mask[y * width + x] = 0;
+      }
+    }
   }
 
-  const spacing = staff.spacing;
   const top = Math.max(0, Math.floor(staff.rows[0] - spacing * 2.1));
   const bottom = Math.min(height - 1, Math.ceil(staff.rows[4] + spacing * 2.1));
   const left = Math.floor(width * 0.2);
@@ -326,7 +342,8 @@ function locateNoteHeads(
 
       let outerDark = 0;
       let outerSamples = 0;
-      let innerDark = 0;
+      let innerOriginalDark = 0;
+      let innerMaskDark = 0;
       let innerSamples = 0;
       const outerRadiusX = Math.max(2, spacing * 0.84);
       const outerRadiusY = Math.max(2, spacing * 0.52);
@@ -344,13 +361,15 @@ function locateNoteHeads(
           const innerEllipse = (offsetX / innerRadiusX) ** 2 + (offsetY / innerRadiusY) ** 2;
           if (innerEllipse <= 1) {
             innerSamples++;
-            if (gray[sampleY * width + sampleX] <= threshold) innerDark++;
+            const sampleIndex = sampleY * width + sampleX;
+            if (gray[sampleIndex] <= threshold) innerOriginalDark++;
+            if (mask[sampleIndex]) innerMaskDark++;
           }
         }
       }
       const outerFill = outerDark / Math.max(1, outerSamples);
-      const innerFill = innerDark / Math.max(1, innerSamples);
-      const ringFill = (outerDark - innerDark) / Math.max(1, outerSamples - innerSamples);
+      const innerFill = innerMaskDark / Math.max(1, innerSamples);
+      const ringFill = (outerDark - innerOriginalDark) / Math.max(1, outerSamples - innerSamples);
       if (outerFill < 0.15 || (innerFill < 0.18 && ringFill < 0.16)) continue;
       components.push({ x: centerX, y: centerY, fill: innerFill });
     }
@@ -406,7 +425,7 @@ export function recognizeStaffMelody(image: ImageData, clef: SheetClef): SheetSc
   const notes = noteHeads.map(note => ({
     pitch: note.pitch,
     accidental: 'natural' as const,
-    duration: note.fill < 0.2 ? 'half' as const : 'quarter' as const,
+    duration: note.fill < 0.55 ? 'half' as const : 'quarter' as const,
   }));
   return {
     notes: notes.slice(0, MAX_IMPORTED_NOTES),
