@@ -11,7 +11,7 @@ export const LANGUAGE_OPTIONS: {code:LanguageCode;label:string}[] = [
 
 const english = {
   appTitle:'Pitch Trainer',
-  appVersion:'Version 1.2',
+  appVersion:'Version 1.3',
   referenceTuning:'Reference tuning',
   language:'Language',
   modes:'Modes',
@@ -159,7 +159,7 @@ const dictionaries: Record<LanguageCode,Dictionary> = {
   en:english,
   fr:{
     appTitle:'Entraîneur de justesse',
-    appVersion:'Version 1.2',
+    appVersion:'Version 1.3',
     referenceTuning:'Accord de référence',
     language:'Langue',
     modes:'Modes',
@@ -302,7 +302,7 @@ const dictionaries: Record<LanguageCode,Dictionary> = {
   },
   de:{
     appTitle:'Tontrainer',
-    appVersion:'Version 1.2',
+    appVersion:'Version 1.3',
     referenceTuning:'Grundstimmung',
     language:'Sprache',
     modes:'Modi',
@@ -445,7 +445,7 @@ const dictionaries: Record<LanguageCode,Dictionary> = {
   },
   lb:{
     appTitle:'Tountrainer',
-    appVersion:'Versioun 1.2',
+    appVersion:'Versioun 1.3',
     referenceTuning:'Grondstëmmung',
     language:'Sprooch',
     modes:'Modi',
