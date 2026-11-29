@@ -11,6 +11,7 @@ export type SheetScanResult = {
   detectedCount: number;
   truncated: boolean;
   timeSignature: 2 | 3 | 4;
+  meterDetected: boolean;
   keySignature: { accidental: 'natural' | 'sharp' | 'flat'; count: number };
 };
 
@@ -26,8 +27,7 @@ type NoteCandidate = {
   y: number;
   fill: number;
   stem: boolean;
-  minCenterY: number;
-  maxCenterY: number;
+  headWidth: number;
 };
 type LocatedNote = NoteCandidate & { pitch: number };
 type LocatedRest = { x: number; event: ScannedEvent };
@@ -357,7 +357,7 @@ function recognizeDigit(mask: Uint8Array, width: number, height: number, group: 
 function detectTimeSignature(mask: Uint8Array, width: number, height: number, staff: StaffLines) {
   const spacing = staff.spacing;
   const xStart = width * 0.1;
-  const xEnd = width * 0.32;
+  const xEnd = width * 0.65;
   const upperStart = staff.rows[0] - spacing * 0.15;
   const middle = staff.rows[2];
   const lowerEnd = staff.rows[4] + spacing * 0.15;
@@ -374,6 +374,13 @@ function detectTimeSignature(mask: Uint8Array, width: number, height: number, st
     .sort((a, b) => b.overlap - a.overlap);
   const recognized: { meter: 2 | 3 | 4; xStart: number; xEnd: number }[] = [];
   for (const match of matches) {
+    const upperWidth = match.upper.end - match.upper.start + 1;
+    const lowerWidth = match.lower.end - match.lower.start + 1;
+    if (
+      Math.min(upperWidth, lowerWidth) < spacing * 0.35 ||
+      Math.max(upperWidth, lowerWidth) > spacing * 2.1 ||
+      Math.min(upperWidth, lowerWidth) / Math.max(upperWidth, lowerWidth) < 0.5
+    ) continue;
     const numerator = recognizeDigit(mask, width, height, match.upper, upperStart, middle - spacing * 0.12);
     const denominator = recognizeDigit(mask, width, height, match.lower, middle + spacing * 0.12, lowerEnd);
     if (numerator && denominator === '4') recognized.push({
@@ -429,39 +436,36 @@ function findLocalAccidental(
   barlines: number[],
 ): 'natural' | 'sharp' | 'flat' | null {
   const spacing = staff.spacing;
-  const xStart = Math.max(Math.floor(width * 0.2), Math.floor(note.x - spacing * 1.8));
-  const xEnd = Math.max(xStart + 1, Math.floor(note.x - spacing * 0.92));
-  const groups = findColumnGroups(mask, width, height, xStart, xEnd, note.y - spacing * 0.95, note.y + spacing * 0.95, Math.max(1, Math.round(spacing * 0.08)));
-  const tallGroups = groups.filter(group => {
-    if (barlines.some(bar => bar >= group.start - spacing * 0.15 && bar <= group.end + spacing * 0.15)) return false;
+  const xStart = Math.max(Math.floor(width * 0.2), Math.floor(note.x - spacing * 2));
+  const xEnd = Math.max(xStart + 1, Math.floor(note.x - spacing * 0.85));
+  const top = Math.max(0, Math.floor(note.y - spacing * 1.7));
+  const bottom = Math.min(height - 1, Math.ceil(note.y + spacing * 1.3));
+  const strokes: { start: number; end: number; top: number; bottom: number }[] = [];
+  for (let x = xStart; x < xEnd; x++) {
+    if (barlines.some(bar => Math.abs(bar - x) < spacing * 0.22)) continue;
     let ink = 0;
-    for (let x = group.start; x <= group.end; x++) {
-      for (let y = Math.max(0, Math.floor(note.y - spacing * 0.95)); y < Math.min(height, Math.ceil(note.y + spacing * 0.95)); y++) {
-        ink += mask[y * width + x];
-      }
+    let minY = height;
+    let maxY = -1;
+    for (let y = top; y <= bottom; y++) {
+      if (!mask[y * width + x]) continue;
+      ink++;
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
     }
-    return ink >= spacing * 0.28;
-  });
-  if (!tallGroups.length) return null;
-  const glyphs: ColumnGroup[][] = [];
-  for (const group of tallGroups) {
-    const previousGlyph = glyphs[glyphs.length - 1];
-    const previous = previousGlyph?.[previousGlyph.length - 1];
-    if (previous && group.start - previous.end <= spacing * 0.68) previousGlyph.push(group);
-    else glyphs.push([group]);
+    if (ink < spacing * 0.62 || maxY - minY < spacing * 0.85) continue;
+    const previous = strokes[strokes.length - 1];
+    if (previous && x - previous.end <= 2) {
+      previous.end = x;
+      previous.top = Math.min(previous.top, minY);
+      previous.bottom = Math.max(previous.bottom, maxY);
+    } else strokes.push({ start: x, end: x, top: minY, bottom: maxY });
   }
-  const nearest = glyphs[glyphs.length - 1];
+  const nearest = strokes[strokes.length - 1];
   if (!nearest) return null;
-  const left = nearest[0].start;
-  const right = nearest[nearest.length - 1].end;
-  let crossbarRows = 0;
-  for (let y = Math.max(0, Math.floor(note.y - spacing * 0.75)); y < Math.min(height, Math.ceil(note.y + spacing * 0.75)); y++) {
-    let rowInk = 0;
-    for (let x = left; x <= right; x++) rowInk += mask[y * width + x];
-    if (rowInk >= spacing * 0.22) crossbarRows++;
+  const preceding = strokes[strokes.length - 2];
+  if (preceding && nearest.start - preceding.end < spacing * 0.9) {
+    return Math.abs(nearest.top - preceding.top) > spacing * 0.18 ? 'natural' : 'sharp';
   }
-  if (crossbarRows >= 2) return 'sharp';
-  if (nearest.length > 1 || right - left >= spacing * 0.45) return 'natural';
   return 'flat';
 }
 
@@ -494,7 +498,7 @@ function findBarlines(mask: Uint8Array, width: number, height: number, staff: St
     } else groups.push({ start: x, end: x, sum: x, count: 1 });
   }
   return groups
-    .filter(group => group.end - group.start <= Math.max(3, spacing * 0.2))
+    .filter(group => group.end - group.start <= Math.max(3, spacing * 0.9))
     .map(group => group.sum / group.count);
 }
 
@@ -537,7 +541,7 @@ function locateRests(
         const end = x - 1;
         const runWidth = end - start + 1;
         const centerX = (start + end) / 2;
-        const overlappingNote = noteHeads.find(note => Math.abs(note.x - centerX) < spacing * 0.85);
+        const overlappingNote = noteHeads.find(note => Math.abs(note.x - centerX) < spacing * 1.45);
         const looksLikeRestBlock = overlappingNote && !overlappingNote.stem && overlappingNote.fill >= 0.85;
         if (runWidth >= minimumWidth && runWidth <= maximumWidth && (!overlappingNote || looksLikeRestBlock)) {
           found.push({ x: centerX, y: targetY, duration: candidate.duration });
@@ -594,7 +598,7 @@ function locateRests(
         boxHeight < spacing * 0.95 ||
         boxHeight > spacing * 2.6 ||
         boxHeight / boxWidth < 1.25 ||
-        noteHeads.some(note => Math.abs(note.x - (minX + maxX) / 2) < spacing * 0.85)
+        noteHeads.some(note => Math.abs(note.x - (minX + maxX) / 2) < spacing * 1.45)
       ) continue;
       found.push({
         x: (minX + maxX) / 2,
@@ -608,7 +612,7 @@ function locateRests(
   const probeHalfWidth = Math.max(2, Math.round(spacing * 0.38));
   for (let centerX = left + probeHalfWidth; centerX < width - probeHalfWidth; centerX++) {
     if (
-      noteHeads.some(note => Math.abs(note.x - centerX) < spacing * 0.95) ||
+      noteHeads.some(note => Math.abs(note.x - centerX) < spacing * 1.5) ||
       barlines.some(bar => Math.abs(bar - centerX) < spacing * 0.65)
     ) continue;
     let spacesHit = 0;
@@ -752,8 +756,6 @@ function locateNoteHeads(
       const headRows = [...rowCounts.entries()]
         .filter(([, count]) => count >= Math.max(2, peakCount * 0.25))
         .sort((a, b) => a[0] - b[0]);
-      const headHeight = headRows.length ? headRows[headRows.length - 1][0] - headRows[0][0] + 1 : boxHeight;
-      if (boxWidth / Math.max(1, headHeight) < 1.05) continue;
       const headPixelCount = headRows.reduce((sum, [, count]) => sum + count, 0);
       let pixelsBeforeCenter = 0;
       let centerY = peakY;
@@ -813,8 +815,7 @@ function locateNoteHeads(
         y: centerY,
         fill: innerFill,
         stem: hasNoteStem(mask, width, height, centerX, centerY, spacing),
-        minCenterY: headRows[0]?.[0] ?? centerY,
-        maxCenterY: headRows[headRows.length - 1]?.[0] ?? centerY,
+        headWidth: boxWidth,
       });
     }
   }
@@ -828,8 +829,7 @@ function locateNoteHeads(
       previous.x = (previous.x + component.x) / 2;
       previous.fill = (previous.fill + component.fill) / 2;
       previous.stem ||= component.stem;
-      previous.minCenterY = Math.min(previous.minCenterY, component.minCenterY);
-      previous.maxCenterY = Math.max(previous.maxCenterY, component.maxCenterY);
+      previous.headWidth = Math.max(previous.headWidth, component.headWidth);
     } else {
       merged.push({ ...component });
     }
@@ -838,7 +838,7 @@ function locateNoteHeads(
   const bottomMidi = clef === 'bass' ? 43 : 64;
   const bottomStaffStep = (Math.floor(bottomMidi / 12) - 1) * 7 + (clef === 'bass' ? 4 : 2);
   return merged
-    .filter(note => note.x > left + spacing * 0.2 && note.maxCenterY - note.minCenterY <= spacing * 0.75)
+    .filter(note => note.x > left + spacing * 0.2 && note.headWidth >= spacing * 0.9)
     .sort((a, b) => a.x - b.x)
     .map(note => {
       const step = bottomStaffStep + Math.round((staff.rows[4] - note.y) / (spacing / 2));
@@ -889,13 +889,19 @@ export function recognizeStaffMelody(image: ImageData, clef: SheetClef): SheetSc
   const rests = locateRests(gray, mask, width, height, threshold, staff, noteHeads, noteStartX);
   if (!noteHeads.length && !rests.length) throw new Error('no-notes');
 
-  const firstContentX = Math.min(...[...noteHeads.map(note => note.x), ...rests.map(rest => rest.x)]);
   const keySignature = detectKeySignature(mask, width, height, staff, detectedMeter?.xStart ?? null);
   const barlines = findBarlines(mask, width, height, staff, noteStartX);
+  const explicitAccidentals = new Map(noteHeads.map(note => [
+    note.x,
+    findLocalAccidental(mask, width, height, staff, note, barlines),
+  ]));
+  const filteredRests = rests.filter(rest => !noteHeads.some(note =>
+    note.x > rest.x && note.x - rest.x < staff.spacing * 2.2 && explicitAccidentals.get(note.x) !== null,
+  ));
   const localAccidentals = new Map<number, 'natural' | 'sharp' | 'flat'>();
   let currentMeasure = -1;
   const noteEvents = [...noteHeads]
-    .filter(note => !rests.some(rest => Math.abs(rest.x - note.x) < staff.spacing * 0.7))
+    .filter(note => !filteredRests.some(rest => Math.abs(rest.x - note.x) < staff.spacing * 0.7))
     .sort((a, b) => a.x - b.x)
     .map(note => {
       const measure = barlines.filter(bar => bar < note.x).length;
@@ -903,10 +909,9 @@ export function recognizeStaffMelody(image: ImageData, clef: SheetClef): SheetSc
         localAccidentals.clear();
         currentMeasure = measure;
       }
-      const local = findLocalAccidental(mask, width, height, staff, note, barlines);
-      const pitchClass = ((note.pitch % 12) + 12) % 12;
-      const accidental = local ?? localAccidentals.get(pitchClass) ?? accidentalForKey(note.pitch, keySignature);
-      if (local) localAccidentals.set(pitchClass, local);
+      const local = explicitAccidentals.get(note.x) ?? null;
+      const accidental = local ?? localAccidentals.get(note.pitch) ?? accidentalForKey(note.pitch, keySignature);
+      if (local) localAccidentals.set(note.pitch, local);
       return {
         x: note.x,
         event: {
@@ -917,14 +922,16 @@ export function recognizeStaffMelody(image: ImageData, clef: SheetClef): SheetSc
         },
       };
     });
-  const positionedEvents = [...noteEvents, ...rests].sort((a, b) => a.x - b.x);
-  const timeSignature = detectedMeter?.meter ?? inferMeter(positionedEvents, barlines) ?? 4;
+  const positionedEvents = [...noteEvents, ...filteredRests].sort((a, b) => a.x - b.x);
+  const inferredMeter = inferMeter(positionedEvents, barlines);
+  const timeSignature = detectedMeter?.meter ?? inferredMeter ?? 4;
   const events = positionedEvents.map(item => item.event);
   return {
     events: events.slice(0, MAX_IMPORTED_NOTES),
     detectedCount: events.length,
     truncated: events.length > MAX_IMPORTED_NOTES,
     timeSignature,
+    meterDetected: detectedMeter !== null || inferredMeter !== null,
     keySignature,
   };
 }

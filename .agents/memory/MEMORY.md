@@ -1,2 +1,3 @@
 - [Cloudflare Worker toolchain](cloudflare-worker-toolchain.md) — keep the compatibility date within the pinned Wrangler runtime's support window; the workspace package-age gate can delay upgrades.
 - [GitHub remote sync](github-remote-sync.md) — the local origin/main can lag GitHub; base production commits on the connected repository's current main tree.
+- [Sheet scanning](sheet-scanning.md) — keep photo processing on-device; check full musical results against real photographed scores, not only clean generated staffs.
