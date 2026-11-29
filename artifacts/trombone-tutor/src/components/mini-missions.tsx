@@ -2,8 +2,9 @@ import {Link} from 'wouter';
 import {Check, Lock, Music, Mic, Repeat, Star, Award, Medal, Trophy, HardDrive, AlertTriangle, ArrowRight} from 'lucide-react';
 import type {LanguageCode, Translate} from '@/lib/locales';
 import {useRewards} from '@/hooks/use-rewards';
-import {MISSIONS, MEDALS, totalXp, levelFor, type PracticeMode} from '@/lib/reward-model';
+import {MISSIONS, MEDALS, totalXp, levelFor, missionGoal, type PracticeMode} from '@/lib/reward-model';
 import {missionsCopy} from '@/lib/missions-copy';
+import {missionLevelCopy,goalUnit} from '@/lib/mission-level-copy';
 import './mini-missions.css';
 
 const MODE_HREF:Record<PracticeMode,string>={pitch:'/',composer:'/composer',echo:'/echo'};
@@ -13,12 +14,13 @@ const MEDAL_ICON=[Star,Award,Medal,Trophy];
 
 export default function MiniMissions({language}:{language:LanguageCode;t:Translate}){
   const c=missionsCopy(language);
+  const lc=missionLevelCopy(language);
   const {progress,persistent}=useRewards();
   const xp=totalXp(progress);
   const level=levelFor(progress);
   const inLevel=xp%100;
   const done=progress.completed.length;
-  const allDone=done===MISSIONS.length;
+  const completedLevels=MISSIONS.reduce((sum,m)=>sum+progress.tiers[m.id],0);
 
   return (
     <div className="page-wrap mm-page" lang={language} data-testid="page-missions">
@@ -34,10 +36,11 @@ export default function MiniMissions({language}:{language:LanguageCode;t:Transla
           </div>
           <div className="mm-level-info">
             <div className="mm-xp" data-testid="text-xp"><strong>{xp}</strong> {c.xp}</div>
-            <div className="mm-bar" role="progressbar" aria-label={allDone?c.allComplete:c.levelProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={allDone?100:inLevel}>
-              <span style={{transform:`scaleX(${allDone?1:inLevel/100})`}}/>
+            <div className="mm-bar" role="progressbar" aria-label={c.levelProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={inLevel}>
+              <span style={{transform:`scaleX(${inLevel/100})`}}/>
             </div>
-            <small>{allDone?c.allComplete:c.toNext(100-inLevel)}</small>
+            <small>{c.toNext(100-inLevel)}</small>
+            <small data-testid="text-levels-completed">{lc.total(completedLevels)}</small>
             <small className="mm-done-count" data-testid="text-missions-done">{c.missionsDone(done,MISSIONS.length)}</small>
           </div>
         </section>
@@ -54,30 +57,34 @@ export default function MiniMissions({language}:{language:LanguageCode;t:Transla
       <ol className="mm-grid">
         {MISSIONS.map((m,i)=>{
           const text=c.missions[m.id];
-          const isDone=progress.completed.includes(m.id);
-          const value=isDone?m.target:Math.min(m.value(progress),m.target);
+          const goal=missionGoal(m,progress);
+          const title=lc.titles[m.id];
+          const value=Math.min(m.value(progress),goal.target);
+          const hint=m.id==='three-notes'?lc.hints.notes:m.mode==='pitch'?lc.hints.pitch:m.mode==='composer'?lc.hints.composer:lc.hints.echo;
           const Icon=MODE_ICON[m.mode];
           return (
-            <li key={m.id} className={`mm-card ${NOTE_COLORS[i]} ${isDone?'done':''}`} style={{animationDelay:`${i*45}ms`}} data-testid={`card-mission-${m.id}`}>
+            <li key={m.id} className={`mm-card ${NOTE_COLORS[i]}`} style={{animationDelay:`${i*45}ms`}} data-testid={`card-mission-${m.id}`}>
               <div className="mm-card-top">
                 <span className="mm-icon" aria-hidden><Icon/></span>
-                <span className="mm-xp-chip">+{m.xp} {c.xp}</span>
-                <span className={`mm-status ${isDone?'done':''}`} data-testid={`status-mission-${m.id}`}>
-                  {isDone?<><Check aria-hidden/>{c.done}</>:c.todo}
+                <span className="mm-xp-chip">+{goal.xp} {c.xp}</span>
+                <span className="mm-status" data-testid={`status-mission-${m.id}`}>
+                  {lc.level(goal.level)}
                 </span>
               </div>
-              <h3>{text.title}</h3>
+              <h3>{title}</h3>
+              {progress.tiers[m.id]>0&&<small className="mm-tiers-completed" data-testid={`completed-levels-${m.id}`}><Check size={14} aria-hidden/> {lc.completed(progress.tiers[m.id])}</small>}
               <div className="mm-howto">
                 <span>{c.howTo}</span>
-                <ol>{text.steps.map((s,k)=><li key={k}>{s}</li>)}</ol>
+                <ol>{[text.steps[0],lc.goals[m.id](goal),hint].map((s,k)=><li key={k}>{s}</li>)}</ol>
               </div>
               <div className="mm-progress">
-                <div className="mm-bar small" role="progressbar" aria-label={c.progressLabel(text.title,value,m.target)} aria-valuemin={0} aria-valuemax={m.target} aria-valuenow={value}>
-                  <span style={{transform:`scaleX(${value/m.target})`}}/>
+                <div className="mm-bar small" role="progressbar" aria-label={c.progressLabel(title,value,goal.target)} aria-valuemin={0} aria-valuemax={goal.target} aria-valuenow={value}>
+                  <span style={{transform:`scaleX(${value/goal.target})`}}/>
                 </div>
-                <small data-testid={`text-progress-${m.id}`}>{value} / {m.target} {text.unit}</small>
+                <small data-testid={`text-progress-${m.id}`}>{value} / {goal.target} {goalUnit(lc,m.id)}</small>
+                {m.id==='three-notes'&&<small>{lc.variety(Math.min(3,progress.missions[m.id].notes.length))}</small>}
               </div>
-              <Link href={MODE_HREF[m.mode]} className="mm-go" aria-label={c.openLabel(text.title)} data-testid={`link-mission-${m.id}`}>
+              <Link href={MODE_HREF[m.mode]} className="mm-go" aria-label={c.openLabel(title)} data-testid={`link-mission-${m.id}`}>
                 {c.open[m.mode]}<ArrowRight aria-hidden/>
               </Link>
             </li>

@@ -35,6 +35,8 @@
 .mm-status { margin-left:auto; display:inline-flex; align-items:center; gap:4px; font:800 11px 'Nunito',sans-serif; padding:5px 10px; border-radius:99px; border:1.5px dashed var(--block-edge); }
 .mm-status.done { border-style:solid; background:#477b52; border-color:#477b52; color:#fff; }
 .mm-status svg { width:13px; height:13px; stroke-width:3; }
+.mm-status { white-space:normal; text-align:center; line-height:1.25; }
+.mm-tiers-completed { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:800; }
 .mm-card h3 { margin:2px 0 0; font-size:23px; font-weight:800; color:var(--block-ink); line-height:1.1; }
 .mm-howto { flex:1; padding:11px 12px; border-radius:14px; background:rgba(255,255,255,.62); }
 .mm-howto > span { font:800 10px 'Nunito',sans-serif; text-transform:uppercase; letter-spacing:.8px; opacity:.8; }
