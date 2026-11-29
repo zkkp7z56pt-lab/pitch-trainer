@@ -1,0 +1,109 @@
+import {Link} from 'wouter';
+import {Check, Lock, Music, Mic, Repeat, Star, Award, Medal, Trophy, HardDrive, AlertTriangle, ArrowRight} from 'lucide-react';
+import type {LanguageCode, Translate} from '@/lib/locales';
+import {useRewards} from '@/hooks/use-rewards';
+import {MISSIONS, MEDALS, totalXp, levelFor, type PracticeMode} from '@/lib/reward-model';
+import {missionsCopy} from '@/lib/missions-copy';
+import './mini-missions.css';
+
+const MODE_HREF:Record<PracticeMode,string>={pitch:'/',composer:'/composer',echo:'/echo'};
+const MODE_ICON={pitch:Mic,composer:Music,echo:Repeat};
+const NOTE_COLORS=['note-color-0','note-color-2','note-color-4','note-color-5','note-color-7','note-color-9','note-color-11','note-color-0'];
+const MEDAL_ICON=[Star,Award,Medal,Trophy];
+
+export default function MiniMissions({language}:{language:LanguageCode;t:Translate}){
+  const c=missionsCopy(language);
+  const {progress,persistent}=useRewards();
+  const xp=totalXp(progress);
+  const level=levelFor(progress);
+  const inLevel=xp%100;
+  const done=progress.completed.length;
+  const allDone=done===MISSIONS.length;
+
+  return (
+    <div className="page-wrap mm-page" lang={language} data-testid="page-missions">
+      <header className="mm-hero">
+        <div className="mm-hero-copy">
+          <span className="mm-eyebrow">{c.eyebrow}</span>
+          <h1>{c.title}</h1>
+          <p>{c.intro}</p>
+        </div>
+        <section className="mm-level" aria-label={`${c.level} ${level}, ${xp} ${c.xp}`}>
+          <div className="mm-level-badge" data-testid="text-level">
+            <small>{c.level}</small><strong>{level}</strong>
+          </div>
+          <div className="mm-level-info">
+            <div className="mm-xp" data-testid="text-xp"><strong>{xp}</strong> {c.xp}</div>
+            <div className="mm-bar" role="progressbar" aria-label={allDone?c.allComplete:c.levelProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={allDone?100:inLevel}>
+              <span style={{transform:`scaleX(${allDone?1:inLevel/100})`}}/>
+            </div>
+            <small>{allDone?c.allComplete:c.toNext(100-inLevel)}</small>
+            <small className="mm-done-count" data-testid="text-missions-done">{c.missionsDone(done,MISSIONS.length)}</small>
+          </div>
+        </section>
+      </header>
+
+      <div className={`mm-save ${persistent?'':'off'}`} role={persistent?undefined:'alert'} data-testid="status-save">
+        {persistent?<HardDrive aria-hidden/>:<AlertTriangle aria-hidden/>}
+        <div><strong>{c.saveTitle}</strong><p>{persistent?c.saveOn:c.saveOff}</p></div>
+      </div>
+
+      <div className="mm-section-head">
+        <h2>{c.missionsHeading}</h2><p>{c.missionsNote}</p>
+      </div>
+      <ol className="mm-grid">
+        {MISSIONS.map((m,i)=>{
+          const text=c.missions[m.id];
+          const isDone=progress.completed.includes(m.id);
+          const value=isDone?m.target:Math.min(m.value(progress),m.target);
+          const Icon=MODE_ICON[m.mode];
+          return (
+            <li key={m.id} className={`mm-card ${NOTE_COLORS[i]} ${isDone?'done':''}`} style={{animationDelay:`${i*45}ms`}} data-testid={`card-mission-${m.id}`}>
+              <div className="mm-card-top">
+                <span className="mm-icon" aria-hidden><Icon/></span>
+                <span className="mm-xp-chip">+{m.xp} {c.xp}</span>
+                <span className={`mm-status ${isDone?'done':''}`} data-testid={`status-mission-${m.id}`}>
+                  {isDone?<><Check aria-hidden/>{c.done}</>:c.todo}
+                </span>
+              </div>
+              <h3>{text.title}</h3>
+              <div className="mm-howto">
+                <span>{c.howTo}</span>
+                <ol>{text.steps.map((s,k)=><li key={k}>{s}</li>)}</ol>
+              </div>
+              <div className="mm-progress">
+                <div className="mm-bar small" role="progressbar" aria-label={c.progressLabel(text.title,value,m.target)} aria-valuemin={0} aria-valuemax={m.target} aria-valuenow={value}>
+                  <span style={{transform:`scaleX(${value/m.target})`}}/>
+                </div>
+                <small data-testid={`text-progress-${m.id}`}>{value} / {m.target} {text.unit}</small>
+              </div>
+              <Link href={MODE_HREF[m.mode]} className="mm-go" aria-label={c.openLabel(text.title)} data-testid={`link-mission-${m.id}`}>
+                {c.open[m.mode]}<ArrowRight aria-hidden/>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="mm-section-head">
+        <h2>{c.medalsHeading}</h2><p>{c.medalsNote}</p>
+      </div>
+      <ul className="mm-medals">
+        {MEDALS.map((md,i)=>{
+          const open=done>=md.required;
+          const Icon=open?MEDAL_ICON[i]:Lock;
+          const name=c.medals[md.id];
+          const req=c.requirement(md.required);
+          return (
+            <li key={md.id} className={`mm-medal tier-${i} ${open?'open':''}`} aria-label={c.medalLabel(name,open?c.unlocked:c.locked,req)} data-testid={`medal-${md.id}`}>
+              <div className="mm-disc" aria-hidden><Icon/></div>
+              <strong>{name}</strong>
+              <small>{req}</small>
+              <span className="mm-medal-state">{open?c.unlocked:`${Math.min(done,md.required)} / ${md.required}`}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

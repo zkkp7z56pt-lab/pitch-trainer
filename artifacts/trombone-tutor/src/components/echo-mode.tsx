@@ -1,3 +1,4 @@
+import {recordReward} from '@/hooks/use-rewards';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Headphones, Mic, MicOff, Play, RotateCcw, Volume2 } from 'lucide-react';
 import { autoCorrelate } from '@/lib/pitch-detection';
@@ -98,6 +99,7 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
   const timersRef=useRef<number[]>([]);
   const phraseRef=useRef<EchoNote[]>([]);
   const progressRef=useRef(0);
+  const rewardedRoundRef=useRef(false);
   const stableRef=useRef(0);
   const wrongRef=useRef(0);
   const releaseRef=useRef(0);
@@ -133,7 +135,7 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
   useEffect(()=>()=>closeAudio(),[closeAudio]);
 
   const playPhrase=useCallback(async(notes:EchoNote[],ctx:AudioContext)=>{
-    clearTimers();busyRef.current=true;stableRef.current=0;wrongRef.current=0;releaseRef.current=0;smoothedCentsRef.current=null;setPitchCents(null);setPitchCorrect(false);setPhase('playing');setStatus(t('echoCountIn'));setProgress(0);progressRef.current=0;setPlayingIndex(-1);
+    clearTimers();rewardedRoundRef.current=false;busyRef.current=true;stableRef.current=0;wrongRef.current=0;releaseRef.current=0;smoothedCentsRef.current=null;setPitchCents(null);setPitchCorrect(false);setPhase('playing');setStatus(t('echoCountIn'));setProgress(0);progressRef.current=0;setPlayingIndex(-1);
     try {
       if(ctx.state!=='running')await ctx.resume();
       const beatMs=Math.round(60000/tempo),clickGap=beatMs,melodyStart=clickGap*4,gap=beatMs,duration=Math.min(beatMs*.82,680)/1000;
@@ -196,7 +198,10 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
                   const timeout=window.setTimeout(()=>{
                     busyRef.current=false;
                     setPitchCorrect(false);setPitchCents(null);smoothedCentsRef.current=null;
-                    if(next>=phraseRef.current.length){setPhase('complete');setStatus(t('echoSuccess'))}
+                    if(next>=phraseRef.current.length){
+                      if(!rewardedRoundRef.current){rewardedRoundRef.current=true;recordReward({kind:'echo',notes:phraseRef.current.length})}
+                      setPhase('complete');setStatus(t('echoSuccess'));
+                    }
                     else setStatus(t('echoKeepGoing'));
                   },650);timersRef.current.push(timeout);
                 }

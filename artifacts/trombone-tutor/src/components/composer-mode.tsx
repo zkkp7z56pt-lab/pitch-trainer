@@ -1,6 +1,7 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { Music2, Play, Square, Trash2 } from 'lucide-react';
 import type { Translate } from '@/lib/locales';
+import {recordReward} from '@/hooks/use-rewards';
 import {MAX_BARS,SLOTS_PER_BAR,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
 
 type InstrumentMode = 'trombone'|'trumpet'|'euphonium'|'horn';
@@ -388,6 +389,9 @@ export default function ComposerMode({
       audioUrlRef.current=audioUrl;
       audio.onended=()=>{
         if(session!==playSessionRef.current)return;
+        const soundingNotes=song.filter(item=>item&&!item.rest&&item.pitch!==null).length;
+        const soundingBars=new Set(song.flatMap((item,index)=>item&&!item.rest&&item.pitch!==null?[Math.floor(index/SLOTS_PER_BAR)]:[])).size;
+        recordReward({kind:'melody',notes:soundingNotes,bars:soundingBars});
         if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);
         timerRef.current=undefined;
         setPlaying(false);

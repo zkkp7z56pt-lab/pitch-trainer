@@ -12,6 +12,9 @@ export const LANGUAGE_OPTIONS: {code:LanguageCode;label:string}[] = [
 const english = {
   appTitle:'Pitch Trainer',
   appVersion:'Version 1.3',
+  miniMissions:'Mini Missions',
+  levelLabel:'Level {level}',
+  missionReward:'Mission complete! +{xp} XP. Visit Mini Missions to see your rewards.',
   allRightsReserved:'All rights reserved.',
   referenceTuning:'Reference tuning',
   language:'Language',
@@ -167,6 +170,9 @@ const dictionaries: Record<LanguageCode,Dictionary> = {
   fr:{
     appTitle:'Entraîneur de justesse',
     appVersion:'Version 1.3',
+    miniMissions:'Mini-missions',
+    levelLabel:'Niveau {level}',
+    missionReward:'Mission réussie ! +{xp} XP. Découvre tes récompenses dans Mini-missions.',
     allRightsReserved:'Tous droits réservés.',
     referenceTuning:'Accord de référence',
     language:'Langue',
@@ -317,6 +323,9 @@ const dictionaries: Record<LanguageCode,Dictionary> = {
   de:{
     appTitle:'Tontrainer',
     appVersion:'Version 1.3',
+    miniMissions:'Mini-Missionen',
+    levelLabel:'Level {level}',
+    missionReward:'Mission geschafft! +{xp} XP. Sieh dir deine Belohnungen unter Mini-Missionen an.',
     allRightsReserved:'Alle Rechte vorbehalten.',
     referenceTuning:'Grundstimmung',
     language:'Sprache',
@@ -467,6 +476,9 @@ const dictionaries: Record<LanguageCode,Dictionary> = {
   lb:{
     appTitle:'Tountrainer',
     appVersion:'Versioun 1.3',
+    miniMissions:'Mini-Missiounen',
+    levelLabel:'Niveau {level}',
+    missionReward:'Missioun gepackt! +{xp} XP. Kuck deng Beloununge bei de Mini-Missiounen.',
     allRightsReserved:'All Rechter virbehalen.',
     referenceTuning:'Grondstëmmung',
     language:'Sprooch',
