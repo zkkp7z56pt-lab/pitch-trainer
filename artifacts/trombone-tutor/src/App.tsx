@@ -9,7 +9,6 @@ import ComposerMode from '@/components/composer-mode';
 import EchoMode from '@/components/echo-mode';
 import MiniMissions from '@/components/mini-missions';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import '@/components/learning-navigation.css';
 import {recordReward,useRewards} from '@/hooks/use-rewards';
 import {levelFor,PitchRewardTracker,totalXp} from '@/lib/reward-model';
 import {studentRankForLevel} from '@/lib/student-ranks';
@@ -103,7 +102,7 @@ function App() {
  </WouterRouter></TooltipProvider></QueryClientProvider>;
 }
  function Shell({settings,setReferenceA4,instrument,setInstrument,language,setLanguage,t,notify,record}:{settings:UserSettings;setReferenceA4:(referenceA4:number)=>void;instrument:InstrumentMode;setInstrument:(mode:InstrumentMode)=>void;language:LanguageCode;setLanguage:(language:LanguageCode)=>void;t:Translate;notify:(s:string)=>void;record:(s:Partial<PracticeSession>)=>void}) {
- const [location]=useLocation();
+  const [location,setLocation]=useLocation();
  const {progress}=useRewards();
  const xp=totalXp(progress);
  const studentLevel=levelFor(progress);
@@ -120,16 +119,37 @@ function App() {
   const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
    const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
    const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t}/>;
+  const modeOptions=[
+   {id:'pitch',path:'/pitch',label:t('pitchTrainer'),icon:AudioLines,active:location==='/'||location==='/pitch',testId:'link-mode-pitch'},
+   {id:'composer',path:'/composer',label:t('composer'),icon:ListMusic,active:location==='/composer',testId:'link-mode-composer'},
+   {id:'echo',path:'/echo',label:t('echoMode'),icon:Volume2,active:location==='/echo',testId:'link-mode-echo'},
+   {id:'missions',path:'/missions',label:t('miniMissions'),icon:Target,active:location==='/missions',testId:'link-mode-missions'},
+  ];
+  const currentMode=modeOptions.find(mode=>mode.active)??modeOptions[0];
+  const CurrentModeIcon=currentMode.icon;
  return <div className="app-shell pitch-only-shell">
   <main className="main-area">
    <header className="topbar pitch-only-topbar">
      <Brand t={t}/>
-      <nav className={`mode-tabs mission-enabled-tabs ${location==='/composer'?'composer-tabs':''}`} aria-label={t('modes')}>
-       <Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link>
-       <Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link>
+      <nav className="topbar-menus" aria-label={t('modes')}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="topbar-dropdown-trigger mode-switcher-trigger" aria-label={`${t('modes')}: ${currentMode.label}`} data-testid="button-select-mode"><CurrentModeIcon size={16}/><span>{currentMode.label}</span><ChevronDown size={14}/></button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" sideOffset={7} className="mode-switcher-content">
+            <DropdownMenuLabel>{t('modes')}</DropdownMenuLabel>
+            <DropdownMenuSeparator/>
+            {modeOptions.map(mode=>{
+              const Icon=mode.icon;
+              return <DropdownMenuItem key={mode.id} className="mode-switcher-item" data-current={mode.active} aria-current={mode.active?'page':undefined} data-testid={mode.testId} onSelect={()=>setLocation(mode.path)}>
+                <Icon size={16}/><span>{mode.label}</span>
+                {mode.id==='missions'&&<span className="missions-beta-badge" data-testid="badge-missions-beta">{t('echoBeta')}</span>}
+                {mode.active&&<Check size={15} className="mode-switcher-check"/>}
+              </DropdownMenuItem>;
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
         {location==='/composer'&&<ComposerSavedMelodiesMenu t={t} notify={notify}/>}
-       <Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link>
-        <Link href="/missions" className={`mode-tab ${location==='/missions'?'active':''}`} data-testid="link-mode-missions"><Target size={16}/> {t('miniMissions')} <span className="missions-beta-badge" data-testid="badge-missions-beta">{t('echoBeta')}</span><small title={t('levelLabel',{level:studentLevel})} data-testid="text-nav-rank">{studentRank}</small></Link>
      </nav>
      <label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label>
    </header>
@@ -157,7 +177,7 @@ function App() {
   };
   return <DropdownMenu onOpenChange={open=>{if(open)setMelodies(loadSavedMelodies());}}>
     <DropdownMenuTrigger asChild>
-      <button type="button" className="mode-tab saved-melodies-taskbar" aria-label={t('savedMelodies')} data-testid="button-open-saved-melodies"><Library size={15}/>{t('savedMelodies')}<ChevronDown size={13}/></button>
+      <button type="button" className="topbar-dropdown-trigger saved-melodies-taskbar" aria-label={t('savedMelodies')} data-testid="button-open-saved-melodies"><Library size={15}/>{t('savedMelodies')}<ChevronDown size={13}/></button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="start" sideOffset={7} className="saved-melodies-menu-content">
       <DropdownMenuLabel>{t('savedMelodies')}</DropdownMenuLabel>
