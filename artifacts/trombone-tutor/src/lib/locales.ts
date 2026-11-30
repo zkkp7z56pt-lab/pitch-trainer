@@ -11,7 +11,7 @@ export const LANGUAGE_OPTIONS: {code:LanguageCode;label:string}[] = [
 
 const english = {
   appTitle:'Pitch Trainer',
-  appVersion:'Version 2.1.2',
+  appVersion:'Version 2.2.0',
   miniMissions:'Mini Missions',
   rankUnlocked:'New rank: {rank}! +{xp} XP.',
   xpToRank:'{xp} XP until {rank}',
@@ -187,7 +187,7 @@ const dictionaries: Record<LanguageCode,Dictionary> = {
   en:english,
   fr:{
     appTitle:'Entraîneur de justesse',
-    appVersion:'Version 2.1.2',
+    appVersion:'Version 2.2.0',
     miniMissions:'Mini-missions',
     rankUnlocked:'Nouveau titre : {rank} ! +{xp} XP.',
     xpToRank:'Encore {xp} XP pour devenir {rank}',
@@ -358,7 +358,7 @@ const dictionaries: Record<LanguageCode,Dictionary> = {
   },
   de:{
     appTitle:'Tontrainer',
-    appVersion:'Version 2.1.2',
+    appVersion:'Version 2.2.0',
     miniMissions:'Mini-Missionen',
     rankUnlocked:'Neuer Rang: {rank}! +{xp} XP.',
     xpToRank:'Noch {xp} XP bis zum Rang {rank}',
@@ -529,7 +529,7 @@ const dictionaries: Record<LanguageCode,Dictionary> = {
   },
   lb:{
     appTitle:'Toun trainer',
-    appVersion:'Versioun 2.1.2',
+    appVersion:'Versioun 2.2.0',
     miniMissions:'Mini-Missiounen',
     rankUnlocked:'Neie Rang: {rank}! +{xp} XP.',
     xpToRank:'Nach {xp} XP bis bei de Rang {rank}',
