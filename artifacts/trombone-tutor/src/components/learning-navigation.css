@@ -42,4 +42,5 @@
   .pitch-only-topbar .mission-enabled-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; border-radius:24px; }
   .pitch-only-topbar .mission-enabled-tabs.composer-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .mission-enabled-tabs .saved-melodies-taskbar { gap:3px; font-size:10px; }
+  .mission-enabled-tabs.composer-tabs .mode-tab small { display:none; }
 }

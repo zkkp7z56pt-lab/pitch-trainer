@@ -1,5 +1,5 @@
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { Music2, Play, Save, Square, Trash2 } from 'lucide-react';
+import { Minus, Music2, Play, Plus, Save, Square, Trash2 } from 'lucide-react';
 import type { Translate } from '@/lib/locales';
 import {recordReward} from '@/hooks/use-rewards';
 import {MAX_BARS,SLOTS_PER_BAR,audibleMetronomeTimeline,metronomeTimeline,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
@@ -248,7 +248,7 @@ function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot,acti
               {item.duration==='eighth'&&<path d={`M ${x+8} ${y-37} C ${x+23} ${y-31} ${x+21} ${y-20} ${x+11} ${y-16} C ${x+17} ${y-24} ${x+16} ${y-28} ${x+8} ${y-31}`} fill="#514b91"/>}
             </g>;
           })}
-          <g className="composer-beat-row" aria-hidden="true">
+          {metronomeEnabled&&<g className="composer-beat-row" aria-hidden="true">
             {Array.from({length:timeSignature},(_,beatIndex)=>{
               const beatX=138+beatIndex/timeSignature*370;
               const active=activeBar===start/SLOTS_PER_BAR&&activeBeat===beatIndex;
@@ -258,7 +258,7 @@ function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot,acti
                 <text x={beatX} y="151" textAnchor="middle">{beatIndex+1}</text>
               </g>;
             })}
-          </g>
+          </g>}
         </svg>
       ))}
     </div>
@@ -581,8 +581,8 @@ export default function ComposerMode({
         <div className="composer-section-title"><strong>{t('yourStaff')}</strong><span>{t(clef==='bass'?'bassClef':'trebleClef')}</span></div>
         <div className="composer-bars-controls">
           <strong>{t('composerBarCount',{count:song.length/SLOTS_PER_BAR})}</strong>
-          <button type="button" className="button" disabled={song.length>=MAX_BARS*SLOTS_PER_BAR} onClick={()=>{stop();setSong(current=>[...current,...emptySong()])}} data-testid="button-add-bar">{t('composerAddBar')}</button>
-          <button type="button" className="button" disabled={song.length<=SLOTS_PER_BAR||song.slice(-SLOTS_PER_BAR).some(Boolean)} onClick={()=>{stop();setSong(current=>current.slice(0,-SLOTS_PER_BAR));setSelectedSlot(null)}} data-testid="button-remove-bar">{t('composerRemoveBar')}</button>
+          <button type="button" className="button" aria-label={t('composerAddBar')} title={t('composerAddBar')} disabled={song.length>=MAX_BARS*SLOTS_PER_BAR} onClick={()=>{stop();setSong(current=>[...current,...emptySong()])}} data-testid="button-add-bar"><Plus size={16}/><span>{t('composerAddBar')}</span></button>
+          <button type="button" className="button" aria-label={t('composerRemoveBar')} title={t('composerRemoveBar')} disabled={song.length<=SLOTS_PER_BAR||song.slice(-SLOTS_PER_BAR).some(Boolean)} onClick={()=>{stop();setSong(current=>current.slice(0,-SLOTS_PER_BAR));setSelectedSlot(null)}} data-testid="button-remove-bar"><Minus size={16}/><span>{t('composerRemoveBar')}</span></button>
         </div>
         <ComposerStaff song={song} clef={clef} timeSignature={timeSignature} t={t} selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot} activeBar={activeBeatBar} activeBeat={activeBeat} metronomeEnabled={metronomeEnabled} playing={playing} onToggleMetronome={()=>setMetronomeEnabled(enabled=>!enabled)}/>
         {selected&&<div className="composer-edit-panel" aria-label={t('editSelection',{item:eventName(selected,t)})}>
@@ -602,9 +602,9 @@ export default function ComposerMode({
         </div>}
 
         <div className="composer-actions">
-          <button type="button" className="button primary" onClick={play} data-testid="button-play-composer">{playing?<><Square size={16}/> {t('stop')}</>:<><Play size={17}/> {t('playTune')}</>}</button>
-          <button type="button" className="button composer-save" onClick={()=>{setNewMelodyName('');setShowSaveMelodyForm(true);}} disabled={!song.some(item=>item&&!item.rest)} data-testid="button-save-composer-melody"><Save size={16}/> {t('saveMelody')}</button>
-          <button type="button" className="button composer-remove" onClick={removeSelected} disabled={!selected} data-testid="button-remove-composer-note"><Trash2 size={16}/> {t('removeSelected')}</button>
+          <button type="button" className="button primary" aria-label={t(playing?'stop':'playTune')} onClick={play} data-testid="button-play-composer">{playing?<><Square size={16}/><span>{t('stop')}</span></>:<><Play size={17}/><span>{t('playTune')}</span></>}</button>
+          <button type="button" className="button composer-save" aria-label={t('saveMelody')} title={t('saveMelody')} onClick={()=>{setNewMelodyName('');setShowSaveMelodyForm(true);}} disabled={!song.some(item=>item&&!item.rest)} data-testid="button-save-composer-melody"><Save size={16}/><span>{t('saveMelody')}</span></button>
+          <button type="button" className="button composer-remove" aria-label={t('removeSelected')} title={t('removeSelected')} onClick={removeSelected} disabled={!selected} data-testid="button-remove-composer-note"><Trash2 size={16}/><span>{t('removeSelected')}</span></button>
         </div>
         {showSaveMelodyForm&&<form className="composer-save-form" onSubmit={event=>{event.preventDefault();saveCurrentMelody();}} data-testid="form-save-composer-melody">
           <label htmlFor="composer-melody-name">{t('melodyName')}</label>
