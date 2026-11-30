@@ -4,6 +4,25 @@ export const MAX_BARS=8;
 export const SLOTS_PER_BAR=8;
 export const beatsFor=(item:ComposerEvent)=>item.duration==='half'?2:item.duration==='eighth'?.5:1;
 export const usedBeats=(bar:(ComposerEvent|null)[])=>bar.reduce((sum,item)=>sum+(item?beatsFor(item):0),0);
+export type MetronomeTick={offsetBeats:number;bar:number;beat:number;accent:boolean;countIn:boolean};
+
+export function metronomeTimeline(barCount:number,meter:number):MetronomeTick[] {
+  const countIn=Array.from({length:meter},(_,beat)=>({
+    offsetBeats:beat,bar:0,beat,accent:beat===0,countIn:true,
+  }));
+  const song=Array.from({length:barCount*meter},(_,index)=>{
+    const beat=index%meter;
+    return {
+      offsetBeats:meter+index,
+      bar:Math.floor(index/meter),
+      beat,
+      accent:beat===0,
+      countIn:false,
+    };
+  });
+  return [...countIn,...song];
+}
+
 export function packBars(items:(ComposerEvent|null)[],meter:number):(ComposerEvent|null)[] {
   const bars:(ComposerEvent|null)[][]=[[]];
   for(const item of items){

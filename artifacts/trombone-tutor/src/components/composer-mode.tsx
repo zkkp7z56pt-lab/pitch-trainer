@@ -2,7 +2,7 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } f
 import { Music2, Play, Square, Trash2 } from 'lucide-react';
 import type { Translate } from '@/lib/locales';
 import {recordReward} from '@/hooks/use-rewards';
-import {MAX_BARS,SLOTS_PER_BAR,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
+import {MAX_BARS,SLOTS_PER_BAR,metronomeTimeline,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
 import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from '@/lib/instrument-pitch';
 
 type Accidental = 'natural'|'sharp'|'flat';
@@ -27,6 +27,7 @@ const BARS_KEY = 'trombone-composer-bars';
 const TEMPO_KEY = 'trombone-composer-tempo';
 const VOLUME_KEY = 'trombone-composer-volume';
 const TIME_SIGNATURE_KEY = 'trombone-composer-time-signature';
+const METRONOME_KEY = 'trombone-composer-metronome';
 
 function pitchForDegree(degree:number, octave:number) {
   const writtenDo = 12*(octave+1);
@@ -51,6 +52,10 @@ function isDuration(value:unknown): value is Duration {
 
 function durationInBeats(duration:Duration|undefined) {
   return duration==='half' ? 2 : duration==='eighth' ? 0.5 : 1;
+}
+
+function loadMetronomeEnabled() {
+  try {return localStorage.getItem(METRONOME_KEY)!=='false'} catch {return true}
 }
 
 function loadSong(): (ComposerEvent|null)[] {
@@ -133,7 +138,7 @@ function staffStep(pitch:number) {
   return (Math.floor(pitch/12)-1)*7 + (diatonicLetter[((pitch%12)+12)%12] ?? 0);
 }
 
-function createMelodyWav(song:(ComposerEvent|null)[],tempo:number,referenceA4:number,instrument:InstrumentMode,volume:number,timeSignature:TimeSignature) {
+function createMelodyWav(song:(ComposerEvent|null)[],tempo:number,referenceA4:number,instrument:InstrumentMode,volume:number,timeSignature:TimeSignature,metronomeEnabled:boolean) {
   const sampleRate=22050;
   const volumeScale=volume/100;
   const beatFrames=Math.round(sampleRate*60/tempo);
@@ -143,19 +148,24 @@ function createMelodyWav(song:(ComposerEvent|null)[],tempo:number,referenceA4:nu
   const totalFrames=countInFrames+frameCounts.reduce((sum,count)=>sum+count,0);
   const buffer=new ArrayBuffer(44+totalFrames*2);
   const view=new DataView(buffer);
+  const samples=new Float32Array(totalFrames);
   const writeText=(offset:number,text:string)=>{for(let i=0;i<text.length;i++)view.setUint8(offset+i,text.charCodeAt(i))};
   writeText(0,'RIFF');view.setUint32(4,36+totalFrames*2,true);writeText(8,'WAVE');writeText(12,'fmt ');
   view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
   view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
   writeText(36,'data');view.setUint32(40,totalFrames*2,true);
-  for(let beat=0;beat<timeSignature;beat++){
-    const clickOffset=beat*beatFrames;
-    const clickFrames=Math.min(Math.round(sampleRate*.055),beatFrames);
-    const frequency=beat===0?1320:920;
-    for(let frame=0;frame<clickFrames;frame++){
-      const envelope=Math.exp(-frame/(sampleRate*.013))*Math.min(1,(clickFrames-frame)/(sampleRate*.004));
-      const sample=Math.sin(2*Math.PI*frequency*frame/sampleRate)*envelope*.88*volumeScale;
-      view.setInt16(44+(clickOffset+frame)*2,Math.round(sample*32767),true);
+  if(metronomeEnabled){
+    const songBeats=durations.reduce((sum,beats)=>sum+beats,0);
+    const barCount=Math.round(songBeats/timeSignature);
+    for(const tick of metronomeTimeline(barCount,timeSignature)){
+      const clickOffset=tick.offsetBeats*beatFrames;
+      const clickFrames=Math.min(Math.round(sampleRate*.055),beatFrames);
+      const frequency=tick.accent?1320:920;
+      const level=tick.accent ? 0.72 : 0.5;
+      for(let frame=0;frame<clickFrames;frame++){
+        const envelope=Math.exp(-frame/(sampleRate*.013))*Math.min(1,(clickFrames-frame)/(sampleRate*.004));
+        samples[clickOffset+frame]+=Math.sin(2*Math.PI*frequency*frame/sampleRate)*envelope*level*volumeScale;
+      }
     }
   }
   let frameOffset=countInFrames;
@@ -174,15 +184,18 @@ function createMelodyWav(song:(ComposerEvent|null)[],tempo:number,referenceA4:nu
         const release=Math.min(1,(soundingFrames-frame)/releaseFrames);
         const tone=(Math.sin(phase)+.32*Math.sin(phase*2)+.14*Math.sin(phase*3)+.06*Math.sin(phase*4))/1.52;
         const sample=Math.tanh(tone*Math.min(attack,release)*2*volumeScale);
-        view.setInt16(44+(frameOffset+frame)*2,Math.round(sample*32767),true);
+        samples[frameOffset+frame]+=sample;
       }
     }
     frameOffset+=eventFrames;
   });
+  for(let frame=0;frame<totalFrames;frame++){
+    view.setInt16(44+frame*2,Math.round(Math.max(-1,Math.min(1,samples[frame]))*32767),true);
+  }
   return new Blob([buffer],{type:'audio/wav'});
 }
 
-function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot}:{song:(ComposerEvent|null)[];clef:'bass'|'treble';timeSignature:TimeSignature;t:Translate;selectedSlot:number|null;onSelectSlot:(index:number)=>void}) {
+function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot,activeBar,activeBeat}:{song:(ComposerEvent|null)[];clef:'bass'|'treble';timeSignature:TimeSignature;t:Translate;selectedSlot:number|null;onSelectSlot:(index:number)=>void;activeBar:number|null;activeBeat:number|null}) {
   const bottomMidi = clef === 'bass' ? 43 : 64;
   const bottomStep = staffStep(bottomMidi);
   const topStep = bottomStep + 8;
@@ -193,7 +206,7 @@ function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot}:{so
   return (
     <div className="composer-staves" aria-label={t(clef==='bass'?'bassStaffSong':'trebleStaffSong')}>
       {barStarts.map(start => (
-        <svg key={start} className="composer-staff" viewBox="0 0 560 132" role="group" aria-label={t('composerBar',{number:start/SLOTS_PER_BAR+1})}>
+        <svg key={start} className="composer-staff" viewBox="0 0 560 156" role="group" aria-label={t('composerBar',{number:start/SLOTS_PER_BAR+1})}>
           {lines.map(y=><line key={y} x1="24" y1={y} x2="544" y2={y} stroke="#817b91" strokeWidth="1.4"/>)}
           <text x="31" y={clefLineY} dominantBaseline="central" className="composer-clef">{clef === 'bass' ? '𝄢' : '𝄞'}</text>
           <text x="91" y="57" textAnchor="middle" className="composer-time-signature">{timeSignature}</text>
@@ -232,6 +245,16 @@ function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot}:{so
               {item.duration==='eighth'&&<path d={`M ${x+8} ${y-37} C ${x+23} ${y-31} ${x+21} ${y-20} ${x+11} ${y-16} C ${x+17} ${y-24} ${x+16} ${y-28} ${x+8} ${y-31}`} fill="#514b91"/>}
             </g>;
           })}
+          <g className="composer-beat-row" aria-hidden="true">
+            {Array.from({length:timeSignature},(_,beatIndex)=>{
+              const beatX=138+beatIndex/timeSignature*370;
+              const active=activeBar===start/SLOTS_PER_BAR&&activeBeat===beatIndex;
+              return <g key={beatIndex} className={`composer-beat-marker ${active?'active':''}`} data-testid={`composer-beat-${start/SLOTS_PER_BAR}-${beatIndex}`} data-active={active}>
+                <circle cx={beatX} cy="133" r="4.5"/>
+                <text x={beatX} y="151" textAnchor="middle">{beatIndex+1}</text>
+              </g>;
+            })}
+          </g>
         </svg>
       ))}
     </div>
@@ -255,15 +278,19 @@ export default function ComposerMode({
   const [tempo,setTempo] = useState(loadTempo);
   const [volume,setVolume] = useState(loadVolume);
   const [timeSignature,setTimeSignature] = useState<TimeSignature>(loadTimeSignature);
+  const [metronomeEnabled,setMetronomeEnabled] = useState(loadMetronomeEnabled);
   const [paletteOctave,setPaletteOctave] = useState(()=>instrument==='trombone'?3:4);
   const [selectedSlot,setSelectedSlot] = useState<number|null>(null);
   const [playing,setPlaying] = useState(false);
   const [playingSlot,setPlayingSlot] = useState<number|null>(null);
+  const [activeBeatBar,setActiveBeatBar] = useState<number|null>(null);
+  const [activeBeat,setActiveBeat] = useState<number|null>(null);
   const [dragPreview,setDragPreview] = useState<{name:string;x:number;y:number}|null>(null);
   const [dropSlot,setDropSlot] = useState<number|null>(null);
   const dragRef = useRef<DragState|null>(null);
   const dragPointerYRef = useRef<number|null>(null);
   const autoScrollFrameRef = useRef<number|undefined>(undefined);
+  const beatFrameRef = useRef<number|undefined>(undefined);
   const timerRef = useRef<number|undefined>(undefined);
   const audioRef = useRef<HTMLAudioElement|null>(null);
   const audioUrlRef = useRef<string|null>(null);
@@ -278,7 +305,8 @@ export default function ComposerMode({
   useEffect(()=>{try{localStorage.setItem(TEMPO_KEY,String(tempo));}catch{/* Keep tempo this session. */}},[tempo]);
   useEffect(()=>{try{localStorage.setItem(VOLUME_KEY,String(volume));}catch{/* Keep volume this session. */}},[volume]);
   useEffect(()=>{try{localStorage.setItem(TIME_SIGNATURE_KEY,String(timeSignature));}catch{/* Keep meter this session. */}},[timeSignature]);
-  useEffect(()=>()=>{playSessionRef.current+=1;if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);if(autoScrollFrameRef.current!==undefined)window.cancelAnimationFrame(autoScrollFrameRef.current);audioRef.current?.pause();if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);},[]);
+  useEffect(()=>{try{localStorage.setItem(METRONOME_KEY,String(metronomeEnabled));}catch{/* Keep the setting this session. */}},[metronomeEnabled]);
+  useEffect(()=>()=>{playSessionRef.current+=1;if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);if(autoScrollFrameRef.current!==undefined)window.cancelAnimationFrame(autoScrollFrameRef.current);if(beatFrameRef.current!==undefined)window.cancelAnimationFrame(beatFrameRef.current);audioRef.current?.pause();if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);},[]);
 
   const clearAudio=()=>{
     const audio=audioRef.current;
@@ -291,9 +319,13 @@ export default function ComposerMode({
     playSessionRef.current += 1;
     if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
     timerRef.current = undefined;
+    if(beatFrameRef.current!==undefined)window.cancelAnimationFrame(beatFrameRef.current);
+    beatFrameRef.current=undefined;
     clearAudio();
     setPlaying(false);
     setPlayingSlot(null);
+    setActiveBeatBar(null);
+    setActiveBeat(null);
   };
 
   const beginDrag = (event:ReactPointerEvent<HTMLButtonElement>, draggedEvent:ComposerEvent, fromIndex:number|null) => {
@@ -367,6 +399,7 @@ export default function ComposerMode({
     }
     const session=++playSessionRef.current;
     const steps=playbackSteps(song,timeSignature);
+    const beatTimeline=metronomeTimeline(song.length/SLOTS_PER_BAR,timeSignature);
     const millisecondsPerBeat=60000/tempo;
     let index=0;
     const playNext=()=>{
@@ -383,7 +416,7 @@ export default function ComposerMode({
       timerRef.current=window.setTimeout(playNext,millisecondsPerBeat*duration);
     };
     try {
-      const audioUrl=URL.createObjectURL(createMelodyWav(steps.map(step=>step.item),tempo,referenceA4,instrument,volume,timeSignature));
+      const audioUrl=URL.createObjectURL(createMelodyWav(steps.map(step=>step.item),tempo,referenceA4,instrument,volume,timeSignature,metronomeEnabled));
       const audio=new Audio();
       audio.preload='auto';
       audio.src=audioUrl;
@@ -396,36 +429,66 @@ export default function ComposerMode({
         recordReward({kind:'melody',notes:soundingNotes,bars:soundingBars});
         if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);
         timerRef.current=undefined;
+        if(beatFrameRef.current!==undefined)window.cancelAnimationFrame(beatFrameRef.current);
+        beatFrameRef.current=undefined;
         setPlaying(false);
         setPlayingSlot(null);
+        setActiveBeatBar(null);
+        setActiveBeat(null);
         clearAudio();
       };
       audio.onerror=()=>{
         if(session!==playSessionRef.current)return;
         if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);
         timerRef.current=undefined;
+        if(beatFrameRef.current!==undefined)window.cancelAnimationFrame(beatFrameRef.current);
+        beatFrameRef.current=undefined;
         setPlaying(false);
         setPlayingSlot(null);
+        setActiveBeatBar(null);
+        setActiveBeat(null);
         clearAudio();
         notify(t('soundStartFailed'));
       };
       const playRequest=audio.play();
       setPlaying(true);
       void playRequest.then(()=>{
-        if(session===playSessionRef.current)timerRef.current=window.setTimeout(playNext,millisecondsPerBeat*timeSignature);
+        if(session!==playSessionRef.current)return;
+        timerRef.current=window.setTimeout(playNext,millisecondsPerBeat*timeSignature);
+        let lastBeatIndex=-1;
+        const updateBeat=()=>{
+          if(session!==playSessionRef.current||audio.paused||audio.ended)return;
+          const beatIndex=Math.min(beatTimeline.length-1,Math.floor(audio.currentTime/(60/tempo)));
+          if(beatIndex>=0&&beatIndex!==lastBeatIndex){
+            const tick=beatTimeline[beatIndex];
+            setActiveBeatBar(tick.bar);
+            setActiveBeat(tick.beat);
+            lastBeatIndex=beatIndex;
+          }
+          beatFrameRef.current=window.requestAnimationFrame(updateBeat);
+        };
+        updateBeat();
       }).catch(()=>{
         if(session!==playSessionRef.current)return;
         if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);
         timerRef.current=undefined;
+        if(beatFrameRef.current!==undefined)window.cancelAnimationFrame(beatFrameRef.current);
+        beatFrameRef.current=undefined;
         setPlaying(false);
         setPlayingSlot(null);
+        setActiveBeatBar(null);
+        setActiveBeat(null);
         clearAudio();
         notify(t('soundStartFailed'));
       });
     } catch {
       if(session!==playSessionRef.current)return;
+      if(beatFrameRef.current!==undefined)window.cancelAnimationFrame(beatFrameRef.current);
+      beatFrameRef.current=undefined;
       setPlaying(false);
       setPlayingSlot(null);
+      setActiveBeatBar(null);
+      setActiveBeat(null);
       clearAudio();
       notify(t('soundStartFailed'));
     }
@@ -478,7 +541,7 @@ export default function ComposerMode({
           <button type="button" className="button" disabled={song.length>=MAX_BARS*SLOTS_PER_BAR} onClick={()=>{stop();setSong(current=>[...current,...emptySong()])}} data-testid="button-add-bar">{t('composerAddBar')}</button>
           <button type="button" className="button" disabled={song.length<=SLOTS_PER_BAR||song.slice(-SLOTS_PER_BAR).some(Boolean)} onClick={()=>{stop();setSong(current=>current.slice(0,-SLOTS_PER_BAR));setSelectedSlot(null)}} data-testid="button-remove-bar">{t('composerRemoveBar')}</button>
         </div>
-        <ComposerStaff song={song} clef={clef} timeSignature={timeSignature} t={t} selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot}/>
+        <ComposerStaff song={song} clef={clef} timeSignature={timeSignature} t={t} selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot} activeBar={activeBeatBar} activeBeat={activeBeat}/>
         {selected&&<div className="composer-edit-panel" aria-label={t('editSelection',{item:eventName(selected,t)})}>
           <div className="composer-edit-heading"><strong>{t('editSlot',{number:Number(selectedSlot)+1})}</strong><span>{selected.rest?t('rest'):noteName(selected.pitch as number)}</span></div>
           {!selected.rest&&<div className="composer-edit-row"><span>{t('accidental')}</span><div className="composer-choice-group">
@@ -498,6 +561,10 @@ export default function ComposerMode({
         <div className="composer-actions">
           <button type="button" className="button primary" onClick={play} data-testid="button-play-composer">{playing?<><Square size={16}/> {t('stop')}</>:<><Play size={17}/> {t('playTune')}</>}</button>
           <button type="button" className="button composer-remove" onClick={removeSelected} disabled={!selected} data-testid="button-remove-composer-note"><Trash2 size={16}/> {t('removeSelected')}</button>
+        </div>
+        <div className="composer-metronome-control" data-testid="composer-metronome-control">
+          <div><strong>{t('metronome')}</strong><small>{playing?t('stopToChangeMetronome'):t(metronomeEnabled?'metronomeOnHint':'metronomeOffHint')}</small></div>
+          <button type="button" className={`composer-metronome-toggle ${metronomeEnabled?'enabled':''}`} aria-label={`${t('metronome')}: ${t(metronomeEnabled?'on':'off')}`} aria-pressed={metronomeEnabled} disabled={playing} onClick={()=>setMetronomeEnabled(enabled=>!enabled)} data-testid="button-toggle-composer-metronome">{t(metronomeEnabled?'on':'off')}</button>
         </div>
 
         <div className="composer-section-title"><strong>{t('yourSong')}</strong><span>{t('moveOrReplace')}</span></div>
@@ -562,7 +629,7 @@ export default function ComposerMode({
             <select id="composer-time-signature" value={timeSignature} onChange={event=>changeMeter(Number(event.target.value) as TimeSignature)} aria-label={t('timeSignature')} data-testid="select-composer-time-signature">
               <option value={2}>2/4</option><option value={3}>3/4</option><option value={4}>4/4</option>
             </select>
-            <small>{t('countInInfo',{beats:timeSignature})}</small>
+            <small>{metronomeEnabled?t('countInInfo',{beats:timeSignature}):t('countInSilentInfo')}</small>
           </div>
         </div>
 

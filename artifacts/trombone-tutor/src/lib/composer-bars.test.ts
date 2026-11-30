@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
-import {packBars,playbackSteps,usedBeats,type ComposerEvent} from './composer-bars.ts';
+import {metronomeTimeline,packBars,playbackSteps,usedBeats,type ComposerEvent} from './composer-bars.ts';
 
 const note=(duration:ComposerEvent['duration']='quarter'):ComposerEvent=>({pitch:48,accidental:'natural',duration,rest:false});
 
@@ -26,6 +26,20 @@ test('pads each partial or empty bar with silent beats',()=>{
   assert.equal(usedBeats(steps.map(step=>step.item)),6);
   assert.equal(steps.filter(step=>step.index!==null).length,1);
   assert.ok(steps.filter(step=>step.index===null).every(step=>step.item.rest));
+});
+test('metronome timeline counts in, then accents each bar',()=>{
+  const ticks=metronomeTimeline(2,3);
+  assert.deepEqual(ticks.map(({offsetBeats,bar,beat,accent,countIn})=>({offsetBeats,bar,beat,accent,countIn})),[
+    {offsetBeats:0,bar:0,beat:0,accent:true,countIn:true},
+    {offsetBeats:1,bar:0,beat:1,accent:false,countIn:true},
+    {offsetBeats:2,bar:0,beat:2,accent:false,countIn:true},
+    {offsetBeats:3,bar:0,beat:0,accent:true,countIn:false},
+    {offsetBeats:4,bar:0,beat:1,accent:false,countIn:false},
+    {offsetBeats:5,bar:0,beat:2,accent:false,countIn:false},
+    {offsetBeats:6,bar:1,beat:0,accent:true,countIn:false},
+    {offsetBeats:7,bar:1,beat:1,accent:false,countIn:false},
+    {offsetBeats:8,bar:1,beat:2,accent:false,countIn:false},
+  ]);
 });
 test('reflow detects melodies too long for eight bars without dropping notes',()=>{
   const items=Array.from({length:32},()=>note());

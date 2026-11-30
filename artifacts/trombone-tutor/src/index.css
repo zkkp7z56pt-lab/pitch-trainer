@@ -1410,6 +1410,11 @@ button { cursor:pointer; }
 .composer-rest-block strong { font-size: 10px; font-weight: 900; line-height: 1.1; text-align: center; }
 .composer-staves { display: grid; gap: 8px; overflow: hidden; padding: 8px 6px; border: 1px solid #ece9f6; border-radius: 15px; background: #fffefa; }
 .composer-staff { display: block; width: 100%; height: auto; overflow: visible; }
+.composer-beat-marker circle { fill:#e6e3f2; stroke:#c9c4df; stroke-width:1.2; }
+.composer-beat-marker text { fill:#8d89a5; font:900 9px 'Nunito',sans-serif; }
+.composer-beat-marker.active circle { fill:#ffc94d; stroke:#fff0b9; stroke-width:2; filter:drop-shadow(0 0 6px rgba(245,173,31,.95)); transform-box:fill-box; transform-origin:center; animation:composer-beat-pop .28s ease-out; }
+.composer-beat-marker.active text { fill:#514b91; }
+@keyframes composer-beat-pop { 0% { transform:scale(.8); } 45% { transform:scale(1.55); } 100% { transform:scale(1); } }
 .composer-preview-note { cursor: pointer; }
 .composer-preview-note:focus-visible { filter: drop-shadow(0 0 3px #7569c5); }
 .composer-preview-note.selected ellipse { stroke-width: 3; }
@@ -1432,6 +1437,13 @@ button { cursor:pointer; }
 .composer-actions .button { min-width: 0; min-height: 48px; flex: 1; justify-content: center; padding: 8px; font-size: 12px; }
 .composer-actions .composer-remove { color: #625d83; background: #fff; }
 .composer-actions .button:disabled { opacity: .45; }
+.composer-metronome-control { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid #ddd8f1; border-radius:14px; background:#f8f7ff; }
+.composer-metronome-control > div { display:grid; gap:2px; }
+.composer-metronome-control strong { color:#514b91; font:900 13px 'Baloo 2',sans-serif; }
+.composer-metronome-control small { color:#77738d; font-size:10px; font-weight:700; }
+.composer-metronome-toggle { min-width:74px; min-height:40px; padding:7px 14px; border:1px solid #d8d4e8; border-radius:12px; color:#58536f; background:#fff; font:900 12px 'Nunito',sans-serif; }
+.composer-metronome-toggle.enabled { border-color:#477b52; color:#fff; background:#477b52; }
+.composer-metronome-toggle:disabled { cursor:not-allowed; opacity:.55; }
 .composer-play-settings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding: 12px; border: 1px solid #e2def2; border-radius: 15px; background: #fbfaff; }
 .composer-setting { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .composer-setting label { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #514b91; font-size: 11px; }
