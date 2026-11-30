@@ -1410,6 +1410,9 @@ button { cursor:pointer; }
 .composer-rest-block strong { font-size: 10px; font-weight: 900; line-height: 1.1; text-align: center; }
 .composer-staves { display: grid; gap: 8px; overflow: hidden; padding: 8px 6px; border: 1px solid #ece9f6; border-radius: 15px; background: #fffefa; }
 .composer-staff { display: block; width: 100%; height: auto; overflow: visible; }
+.composer-preview-note { cursor: pointer; }
+.composer-preview-note:focus-visible { filter: drop-shadow(0 0 3px #7569c5); }
+.composer-preview-note.selected ellipse { stroke-width: 3; }
 .composer-clef { fill: #514b91; font-family: 'Noto Music','Segoe UI Symbol',serif; font-size: 58px; }
 .composer-time-signature { fill: #514b91; font: 900 18px 'Nunito',sans-serif; }
 .composer-barline { stroke: #817b91; stroke-width: 1.8; }
