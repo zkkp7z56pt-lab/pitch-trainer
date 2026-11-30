@@ -250,7 +250,8 @@ function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot,acti
               const beatX=138+beatIndex/timeSignature*370;
               const active=activeBar===start/SLOTS_PER_BAR&&activeBeat===beatIndex;
               return <g key={beatIndex} className={`composer-beat-marker ${active?'active':''}`} data-testid={`composer-beat-${start/SLOTS_PER_BAR}-${beatIndex}`} data-active={active}>
-                <circle cx={beatX} cy="133" r="4.5"/>
+                <rect className="beat-cylinder" x={beatX-4} y="126" width="8" height="15" rx="4"/>
+                <line className="beat-cylinder-shine" x1={beatX-1.5} y1="129" x2={beatX-1.5} y2="138"/>
                 <text x={beatX} y="151" textAnchor="middle">{beatIndex+1}</text>
               </g>;
             })}
