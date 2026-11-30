@@ -159,7 +159,9 @@ function Dashboard({history,notify}:{history:PracticeSession[];notify:(s:string)
 function NotFound(){return <div className="page-wrap"><PageHead eyebrow="A wrong turn" title="Page not found" description="That practice room isn't here."/><Link href="/" className="button primary">Back to the practice room</Link></div>}
 
 function Staff({pitch,answer,clickable,onClick,accidental,system='international',noteLabel,clef='bass'}:{pitch:number;answer?:string;clickable?:boolean;onClick?:(p:number)=>void;accidental?:MusicalNote['accidental'];system?:UserSettings['notationSystem'];noteLabel?:string;clef?:'bass'|'treble'}) {
- const lines=[104,116,128,140,152], bottomStep=clef==='bass'?18:30, topStep=bottomStep+8, pitchStep=diatonicStep(pitch), y=152-(pitchStep-bottomStep)*6;
+ const lines=[104,116,128,140,152];
+ // The bass glyph's dots straddle the F line; the treble glyph's spiral centers on the G line.
+ const clefLineY=clef==='bass'?lines[1]+6:lines[2], bottomStep=clef==='bass'?18:30, topStep=bottomStep+8, pitchStep=diatonicStep(pitch), y=152-(pitchStep-bottomStep)*6;
  const noteLabelY=Math.max(10,y-69);
  const noteY=(p:number)=>152-(diatonicStep(p)-bottomStep)*6;
  const pc=((pitch%12)+12)%12;
@@ -170,7 +172,7 @@ function Staff({pitch,answer,clickable,onClick,accidental,system='international'
   ...Array.from({length:Math.max(0,Math.floor((bottomStep-pitchStep)/2))},(_,i)=>bottomStep-2-i*2)
  ];
  return <svg viewBox="0 0 560 205" className="note-staff" role="img" aria-label={`${clef==='bass'?'Bass':'Treble'} clef staff${pitch?`, note ${pitchName(pitch,system)}`:''}`} data-testid={`svg-${clef}-clef-staff`}>
-  {lines.map(ly=><line key={ly} x1="40" y1={ly} x2="520" y2={ly} stroke="#857d6d" strokeWidth="1.2"/>)}<text x="55" y="138" fontSize="68" fill="#75664e" fontFamily="serif">{clef==='bass'?'𝄢':'𝄞'}</text>
+   {lines.map(ly=><line key={ly} x1="40" y1={ly} x2="520" y2={ly} stroke="#857d6d" strokeWidth="1.2"/>)}<text x="55" y={clefLineY} dominantBaseline="central" fontSize="68" fill="#75664e" fontFamily="serif">{clef==='bass'?'𝄢':'𝄞'}</text>
    {ledgerSteps.map(step=>{const py=152-(step-bottomStep)*6;return <line key={`ledger${step}`} x1="268" y1={py} x2="304" y2={py} stroke="#877e6f" strokeWidth="1.2"/>})}
   {clickable?staffNotes.map(p=>{const py=noteY(p);const x=310;return <g key={p} onClick={()=>onClick?.(p)} style={{cursor:'pointer'}} data-testid={`staff-choice-${p}`}><circle cx={x} cy={py} r="4.7" fill={p===pitch?'#9a743c':'transparent'} stroke={p===pitch?'#9a743c':'transparent'}/><rect x="39" y={py-7} width="482" height="14" fill="transparent"/></g>}):null}
   {shownAccidental!=='natural'&&<text x="263" y={y+6} fontSize="22" fill="#594a34" fontFamily="serif">{shownAccidental==='sharp'?'♯':'♭'}</text>}

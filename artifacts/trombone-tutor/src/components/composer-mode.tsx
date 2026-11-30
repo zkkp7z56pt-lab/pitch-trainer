@@ -187,13 +187,15 @@ function ComposerStaff({song,clef,timeSignature,t}:{song:(ComposerEvent|null)[];
   const bottomStep = staffStep(bottomMidi);
   const topStep = bottomStep + 8;
   const lines = [48,60,72,84,96];
+  // The bass glyph's dots straddle the F line; the treble glyph's spiral centers on the G line.
+  const clefLineY = clef === 'bass' ? lines[1]+6 : lines[2];
   const barStarts=Array.from({length:song.length/SLOTS_PER_BAR},(_,bar)=>bar*SLOTS_PER_BAR);
   return (
     <div className="composer-staves" aria-label={t(clef==='bass'?'bassStaffSong':'trebleStaffSong')}>
       {barStarts.map(start => (
         <svg key={start} className="composer-staff" viewBox="0 0 560 132" role="img" aria-label={t('composerBar',{number:start/SLOTS_PER_BAR+1})}>
           {lines.map(y=><line key={y} x1="24" y1={y} x2="544" y2={y} stroke="#817b91" strokeWidth="1.4"/>)}
-          <text x="31" y="88" className="composer-clef">{clef === 'bass' ? '𝄢' : '𝄞'}</text>
+          <text x="31" y={clefLineY} dominantBaseline="central" className="composer-clef">{clef === 'bass' ? '𝄢' : '𝄞'}</text>
           <text x="91" y="57" textAnchor="middle" className="composer-time-signature">{timeSignature}</text>
           <text x="91" y="81" textAnchor="middle" className="composer-time-signature">4</text>
           <text x="28" y="22" className="composer-staff-index">{t('composerBar',{number:start/SLOTS_PER_BAR+1})}</text>
