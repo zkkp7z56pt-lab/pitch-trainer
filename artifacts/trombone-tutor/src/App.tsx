@@ -4,10 +4,11 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Link, Redirect, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
-import { Activity, ArrowRight, AudioLines, BookOpen, Check, CircleHelp, Disc3, Home, Library, ListMusic, Mic, MicOff, Minus, Music2, Play, Plus, RotateCcw, Settings as SettingsIcon, Share2, Square, Target, Trash2, Volume2, X } from 'lucide-react';
+import { Activity, ArrowRight, AudioLines, BookOpen, Check, ChevronDown, CircleHelp, Disc3, FolderOpen, Home, Library, ListMusic, Mic, MicOff, Minus, Music2, Play, Plus, RotateCcw, Settings as SettingsIcon, Share2, Square, Target, Trash2, Volume2, X } from 'lucide-react';
 import ComposerMode from '@/components/composer-mode';
 import EchoMode from '@/components/echo-mode';
 import MiniMissions from '@/components/mini-missions';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import '@/components/learning-navigation.css';
 import {recordReward,useRewards} from '@/hooks/use-rewards';
 import {levelFor,PitchRewardTracker,totalXp} from '@/lib/reward-model';
@@ -15,6 +16,7 @@ import {studentRankForLevel} from '@/lib/student-ranks';
 import {AudioAttempt} from '@/lib/audio-attempt';
 import { autoCorrelate } from '@/lib/pitch-detection';
 import {frequencyForMidi,toWrittenMidi,type InstrumentMode} from '@/lib/instrument-pitch';
+import {loadSavedMelodies,persistSavedMelodies} from '@/lib/composer-saved-melodies';
 import { getTranslator, isLanguageCode, LANGUAGE_OPTIONS, type LanguageCode, type Translate } from '@/lib/locales';
 
 type NoteDuration = 'whole'|'half'|'quarter'|'eighth';
@@ -122,9 +124,10 @@ function App() {
   <main className="main-area">
    <header className="topbar pitch-only-topbar">
      <Brand t={t}/>
-     <nav className="mode-tabs mission-enabled-tabs" aria-label={t('modes')}>
+      <nav className={`mode-tabs mission-enabled-tabs ${location==='/composer'?'composer-tabs':''}`} aria-label={t('modes')}>
        <Link href="/" className={`mode-tab ${location==='/'||location==='/pitch'?'active':''}`} data-testid="link-mode-pitch"><AudioLines size={16}/> {t('pitchTrainer')}</Link>
        <Link href="/composer" className={`mode-tab ${location==='/composer'?'active':''}`} data-testid="link-mode-composer"><ListMusic size={16}/> {t('composer')}</Link>
+        {location==='/composer'&&<ComposerSavedMelodiesMenu t={t} notify={notify}/>}
        <Link href="/echo" className={`mode-tab ${location==='/echo'?'active':''}`} data-testid="link-mode-echo"><Volume2 size={16}/> {t('echoMode')}</Link>
         <Link href="/missions" className={`mode-tab ${location==='/missions'?'active':''}`} data-testid="link-mode-missions"><Target size={16}/> {t('miniMissions')} <span className="missions-beta-badge" data-testid="badge-missions-beta">{t('echoBeta')}</span><small title={t('levelLabel',{level:studentLevel})} data-testid="text-nav-rank">{studentRank}</small></Link>
      </nav>
@@ -143,6 +146,36 @@ function App() {
   </main>
  </div>;
 }
+ function ComposerSavedMelodiesMenu({t,notify}:{t:Translate;notify:(message:string)=>void}) {
+  const [melodies,setMelodies]=useState(loadSavedMelodies);
+  const deleteMelody=(event:Event,id:string,name:string)=>{
+    if(!window.confirm(t('confirmDeleteMelody',{name}))){event.preventDefault();return;}
+    const next=loadSavedMelodies().filter(melody=>melody.id!==id);
+    if(!persistSavedMelodies(next)){notify(t('savedMelodyStorageFailed'));event.preventDefault();return;}
+    setMelodies(next);
+    notify(t('melodyDeleted'));
+  };
+  return <DropdownMenu onOpenChange={open=>{if(open)setMelodies(loadSavedMelodies());}}>
+    <DropdownMenuTrigger asChild>
+      <button type="button" className="mode-tab saved-melodies-taskbar" aria-label={t('savedMelodies')} data-testid="button-open-saved-melodies"><Library size={15}/>{t('savedMelodies')}<ChevronDown size={13}/></button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="start" sideOffset={7} className="saved-melodies-menu-content">
+      <DropdownMenuLabel>{t('savedMelodies')}</DropdownMenuLabel>
+      <DropdownMenuSeparator/>
+      {melodies.length===0?<DropdownMenuItem disabled>{t('noSavedMelodies')}</DropdownMenuItem>:melodies.map(melody=>
+        <DropdownMenuSub key={melody.id}>
+          <DropdownMenuSubTrigger className="saved-melody-menu-trigger"><ListMusic size={15}/><span>{melody.name}</span></DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuItem onSelect={()=>window.dispatchEvent(new CustomEvent('composer-load-saved-melody',{detail:{id:melody.id}}))}><FolderOpen size={15}/>{t('loadMelody')}</DropdownMenuItem>
+            <DropdownMenuItem className="saved-melody-delete-item" onSelect={event=>deleteMelody(event,melody.id,melody.name)}><Trash2 size={15}/>{t('deleteMelody')}</DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      )}
+      <DropdownMenuSeparator/>
+      <div className="saved-melodies-menu-hint">{t('savedMelodiesLocalHint')}</div>
+    </DropdownMenuContent>
+  </DropdownMenu>;
+ }
  function Brand({t}:{t:Translate}){return <div className="brand"><span className="brand-mark"><Music2 size={21}/></span><div className="brand-name-line"><div className="brand-name">{t('pitchTrainer')}</div><span className="brand-version">{t('appVersion')}</span></div></div>}
 function PageHead({eyebrow,title,description,action}:{eyebrow:string;title:string;description:string;action?:ReactNode}){return <div className="page-head"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</div>}
 function Dashboard({history,notify}:{history:PracticeSession[];notify:(s:string)=>void}) {

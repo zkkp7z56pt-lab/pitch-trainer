@@ -1,5 +1,5 @@
-import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
-import { FolderOpen, Music2, Play, Save, Square, Trash2 } from 'lucide-react';
+import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Music2, Play, Save, Square, Trash2 } from 'lucide-react';
 import type { Translate } from '@/lib/locales';
 import {recordReward} from '@/hooks/use-rewards';
 import {MAX_BARS,SLOTS_PER_BAR,audibleMetronomeTimeline,metronomeTimeline,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
@@ -279,7 +279,6 @@ export default function ComposerMode({
   notify:(message:string)=>void;
 }) {
   const [song,setSong] = useState<(ComposerEvent|null)[]>(loadSong);
-  const [savedMelodies,setSavedMelodies] = useState<SavedMelody[]>(loadSavedMelodies);
   const [tempo,setTempo] = useState(loadTempo);
   const [volume,setVolume] = useState(loadVolume);
   const [timeSignature,setTimeSignature] = useState<TimeSignature>(loadTimeSignature);
@@ -290,7 +289,6 @@ export default function ComposerMode({
   const [playingSlot,setPlayingSlot] = useState<number|null>(null);
   const [activeBeatBar,setActiveBeatBar] = useState<number|null>(null);
   const [activeBeat,setActiveBeat] = useState<number|null>(null);
-  const [selectedSavedMelodyId,setSelectedSavedMelodyId] = useState('');
   const [showSaveMelodyForm,setShowSaveMelodyForm] = useState(false);
   const [newMelodyName,setNewMelodyName] = useState('');
   const [dragPreview,setDragPreview] = useState<{name:string;x:number;y:number}|null>(null);
@@ -316,14 +314,14 @@ export default function ComposerMode({
   useEffect(()=>{try{localStorage.setItem(METRONOME_KEY,String(metronomeEnabled));}catch{/* Keep the setting this session. */}},[metronomeEnabled]);
   useEffect(()=>()=>{playSessionRef.current+=1;if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);if(autoScrollFrameRef.current!==undefined)window.cancelAnimationFrame(autoScrollFrameRef.current);if(beatFrameRef.current!==undefined)window.cancelAnimationFrame(beatFrameRef.current);audioRef.current?.pause();if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);},[]);
 
-  const clearAudio=()=>{
+  const clearAudio=useCallback(()=>{
     const audio=audioRef.current;
     if(audio){audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();}
     audioRef.current=null;
     if(audioUrlRef.current){URL.revokeObjectURL(audioUrlRef.current);audioUrlRef.current=null;}
-  };
+  },[]);
 
-  const stop = () => {
+  const stop = useCallback(() => {
     playSessionRef.current += 1;
     if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
     timerRef.current = undefined;
@@ -334,7 +332,7 @@ export default function ComposerMode({
     setPlayingSlot(null);
     setActiveBeatBar(null);
     setActiveBeat(null);
-  };
+  },[clearAudio]);
 
   const beginDrag = (event:ReactPointerEvent<HTMLButtonElement>, draggedEvent:ComposerEvent, fromIndex:number|null) => {
     if (event.button !== 0) return;
@@ -535,16 +533,14 @@ export default function ComposerMode({
       instrument,
       savedAt:Date.now(),
     };
-    const next=[saved,...savedMelodies];
+    const next=[saved,...loadSavedMelodies()];
     if(!persistSavedMelodies(next)){notify(t('savedMelodyStorageFailed'));return;}
-    setSavedMelodies(next);
-    setSelectedSavedMelodyId(saved.id);
     setShowSaveMelodyForm(false);
     setNewMelodyName('');
     notify(t('melodySaved'));
   };
-  const loadSelectedMelody=()=>{
-    const saved=savedMelodies.find(item=>item.id===selectedSavedMelodyId);
+  const loadSavedMelodyById=useCallback((id:string)=>{
+    const saved=loadSavedMelodies().find(item=>item.id===id);
     if(!saved||!window.confirm(t('confirmLoadMelody')))return;
     stop();
     setSong([...saved.song]);
@@ -553,15 +549,15 @@ export default function ComposerMode({
     setInstrument(saved.instrument);
     setPaletteOctave(saved.instrument==='trombone'?3:4);
     setSelectedSlot(null);
-  };
-  const deleteSelectedMelody=()=>{
-    const saved=savedMelodies.find(item=>item.id===selectedSavedMelodyId);
-    if(!saved||!window.confirm(t('confirmDeleteMelody',{name:saved.name})))return;
-    const next=savedMelodies.filter(item=>item.id!==saved.id);
-    if(!persistSavedMelodies(next)){notify(t('savedMelodyStorageFailed'));return;}
-    setSavedMelodies(next);
-    setSelectedSavedMelodyId('');
-  };
+  },[setInstrument,stop,t]);
+  useEffect(()=>{
+    const handleLoad=(event:Event)=>{
+      const id=(event as CustomEvent<{id?:string}>).detail?.id;
+      if(id)loadSavedMelodyById(id);
+    };
+    window.addEventListener('composer-load-saved-melody',handleLoad);
+    return ()=>window.removeEventListener('composer-load-saved-melody',handleLoad);
+  },[loadSavedMelodyById]);
 
   return (
     <div className="composer-page page-wrap">
@@ -616,21 +612,6 @@ export default function ComposerMode({
           <button type="submit" className="button primary"><Save size={15}/>{t('saveMelody')}</button>
           <button type="button" className="button" onClick={()=>setShowSaveMelodyForm(false)}>{t('cancel')}</button>
         </form>}
-        <div className="composer-saved-melodies" data-testid="composer-saved-melodies">
-          <label htmlFor="composer-saved-melody">{t('savedMelodies')}</label>
-          {savedMelodies.length===0?<small>{t('noSavedMelodies')}</small>:<>
-            <select id="composer-saved-melody" value={selectedSavedMelodyId} onChange={event=>setSelectedSavedMelodyId(event.target.value)} data-testid="select-saved-composer-melody">
-              <option value="">{t('chooseSavedMelody')}</option>
-              {savedMelodies.map(melody=><option key={melody.id} value={melody.id}>{melody.name}</option>)}
-            </select>
-            <div className="composer-saved-actions">
-              <button type="button" className="button" onClick={loadSelectedMelody} disabled={!selectedSavedMelodyId} data-testid="button-load-composer-melody"><FolderOpen size={15}/>{t('loadMelody')}</button>
-              <button type="button" className="button composer-remove" onClick={deleteSelectedMelody} disabled={!selectedSavedMelodyId} data-testid="button-delete-composer-melody"><Trash2 size={15}/>{t('deleteMelody')}</button>
-            </div>
-          </>}
-          <small className="composer-saved-local-hint">{t('savedMelodiesLocalHint')}</small>
-        </div>
-
         <div className="composer-section-title"><strong>{t('yourSong')}</strong><span>{t('moveOrReplace')}</span></div>
         <div className="composer-bars" aria-label={t('yourSong')}>
         {Array.from({length:song.length/SLOTS_PER_BAR},(_,bar)=><section className="composer-bar" key={bar} aria-label={t('composerBar',{number:bar+1})}>
