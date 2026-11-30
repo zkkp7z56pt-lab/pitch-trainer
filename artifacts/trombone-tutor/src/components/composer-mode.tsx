@@ -227,6 +227,7 @@ function ComposerStaff({song,clef,timeSignature,t}:{song:(ComposerEvent|null)[];
               {item.accidental !== 'natural' && <text x={x-19} y={y+5} textAnchor="middle" className="composer-accidental-mark">{accidentalMark(item.accidental)}</text>}
               <text x={x} y={Math.max(18,y-15)} textAnchor="middle" className="composer-staff-name">{label}</text>
               <ellipse cx={x} cy={y} rx="9" ry="6.2" transform={`rotate(-18 ${x} ${y})`} fill={item.duration === 'half' ? '#fff' : '#514b91'} stroke="#514b91" strokeWidth="2"/>
+              {item.duration === 'half' && (step-bottomStep)%2===0 && <line x1={x-9} y1={y} x2={x+9} y2={y} stroke="#817b91" strokeWidth="1.4"/>}
               <line x1={x+8} y1={y} x2={x+8} y2={y-37} stroke="#514b91" strokeWidth="2"/>
               {item.duration==='eighth'&&<path d={`M ${x+8} ${y-37} C ${x+23} ${y-31} ${x+21} ${y-20} ${x+11} ${y-16} C ${x+17} ${y-24} ${x+16} ${y-28} ${x+8} ${y-31}`} fill="#514b91"/>}
             </g>;
