@@ -1,8 +1,9 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
-import { Music2, Play, Square, Trash2 } from 'lucide-react';
+import { FolderOpen, Music2, Play, Save, Square, Trash2 } from 'lucide-react';
 import type { Translate } from '@/lib/locales';
 import {recordReward} from '@/hooks/use-rewards';
 import {MAX_BARS,SLOTS_PER_BAR,audibleMetronomeTimeline,metronomeTimeline,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
+import {loadSavedMelodies,persistSavedMelodies,type SavedMelody} from '@/lib/composer-saved-melodies';
 import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from '@/lib/instrument-pitch';
 
 type Accidental = 'natural'|'sharp'|'flat';
@@ -193,7 +194,7 @@ function createMelodyWav(song:(ComposerEvent|null)[],tempo:number,referenceA4:nu
   return new Blob([buffer],{type:'audio/wav'});
 }
 
-function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot,activeBar,activeBeat}:{song:(ComposerEvent|null)[];clef:'bass'|'treble';timeSignature:TimeSignature;t:Translate;selectedSlot:number|null;onSelectSlot:(index:number)=>void;activeBar:number|null;activeBeat:number|null}) {
+function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot,activeBar,activeBeat,metronomeEnabled,playing,onToggleMetronome}:{song:(ComposerEvent|null)[];clef:'bass'|'treble';timeSignature:TimeSignature;t:Translate;selectedSlot:number|null;onSelectSlot:(index:number)=>void;activeBar:number|null;activeBeat:number|null;metronomeEnabled:boolean;playing:boolean;onToggleMetronome:()=>void}) {
   const bottomMidi = clef === 'bass' ? 43 : 64;
   const bottomStep = staffStep(bottomMidi);
   const topStep = bottomStep + 8;
@@ -203,6 +204,10 @@ function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot,acti
   const barStarts=Array.from({length:song.length/SLOTS_PER_BAR},(_,bar)=>bar*SLOTS_PER_BAR);
   return (
     <div className="composer-staves" aria-label={t(clef==='bass'?'bassStaffSong':'trebleStaffSong')}>
+      <div className="composer-metronome-control" data-testid="composer-metronome-control">
+        <strong>{t('metronome')}</strong>
+        <button type="button" className={`composer-metronome-toggle ${metronomeEnabled?'enabled':''}`} aria-label={`${t('metronome')}: ${t(metronomeEnabled?'on':'off')}`} aria-pressed={metronomeEnabled} disabled={playing} onClick={onToggleMetronome} data-testid="button-toggle-composer-metronome">{t(metronomeEnabled?'on':'off')}</button>
+      </div>
       {barStarts.map(start => (
         <svg key={start} className="composer-staff" viewBox="0 0 560 156" role="group" aria-label={t('composerBar',{number:start/SLOTS_PER_BAR+1})}>
           {lines.map(y=><line key={y} x1="24" y1={y} x2="544" y2={y} stroke="#817b91" strokeWidth="1.4"/>)}
@@ -274,6 +279,7 @@ export default function ComposerMode({
   notify:(message:string)=>void;
 }) {
   const [song,setSong] = useState<(ComposerEvent|null)[]>(loadSong);
+  const [savedMelodies,setSavedMelodies] = useState<SavedMelody[]>(loadSavedMelodies);
   const [tempo,setTempo] = useState(loadTempo);
   const [volume,setVolume] = useState(loadVolume);
   const [timeSignature,setTimeSignature] = useState<TimeSignature>(loadTimeSignature);
@@ -284,6 +290,9 @@ export default function ComposerMode({
   const [playingSlot,setPlayingSlot] = useState<number|null>(null);
   const [activeBeatBar,setActiveBeatBar] = useState<number|null>(null);
   const [activeBeat,setActiveBeat] = useState<number|null>(null);
+  const [selectedSavedMelodyId,setSelectedSavedMelodyId] = useState('');
+  const [showSaveMelodyForm,setShowSaveMelodyForm] = useState(false);
+  const [newMelodyName,setNewMelodyName] = useState('');
   const [dragPreview,setDragPreview] = useState<{name:string;x:number;y:number}|null>(null);
   const [dropSlot,setDropSlot] = useState<number|null>(null);
   const dragRef = useRef<DragState|null>(null);
@@ -514,6 +523,45 @@ export default function ComposerMode({
     if(packed.length>MAX_BARS*SLOTS_PER_BAR){notify(t('composerTooLong'));return;}
     stop();setSong(packed);setSelectedSlot(null);setTimeSignature(meter);
   };
+  const saveCurrentMelody=()=>{
+    const name=newMelodyName.trim();
+    if(!name||!song.some(item=>item&&!item.rest))return;
+    const saved:SavedMelody={
+      id:crypto.randomUUID(),
+      name,
+      song:[...song],
+      tempo,
+      timeSignature,
+      instrument,
+      savedAt:Date.now(),
+    };
+    const next=[saved,...savedMelodies];
+    if(!persistSavedMelodies(next)){notify(t('savedMelodyStorageFailed'));return;}
+    setSavedMelodies(next);
+    setSelectedSavedMelodyId(saved.id);
+    setShowSaveMelodyForm(false);
+    setNewMelodyName('');
+    notify(t('melodySaved'));
+  };
+  const loadSelectedMelody=()=>{
+    const saved=savedMelodies.find(item=>item.id===selectedSavedMelodyId);
+    if(!saved||!window.confirm(t('confirmLoadMelody')))return;
+    stop();
+    setSong([...saved.song]);
+    setTempo(saved.tempo);
+    setTimeSignature(saved.timeSignature);
+    setInstrument(saved.instrument);
+    setPaletteOctave(saved.instrument==='trombone'?3:4);
+    setSelectedSlot(null);
+  };
+  const deleteSelectedMelody=()=>{
+    const saved=savedMelodies.find(item=>item.id===selectedSavedMelodyId);
+    if(!saved||!window.confirm(t('confirmDeleteMelody',{name:saved.name})))return;
+    const next=savedMelodies.filter(item=>item.id!==saved.id);
+    if(!persistSavedMelodies(next)){notify(t('savedMelodyStorageFailed'));return;}
+    setSavedMelodies(next);
+    setSelectedSavedMelodyId('');
+  };
 
   return (
     <div className="composer-page page-wrap">
@@ -540,7 +588,7 @@ export default function ComposerMode({
           <button type="button" className="button" disabled={song.length>=MAX_BARS*SLOTS_PER_BAR} onClick={()=>{stop();setSong(current=>[...current,...emptySong()])}} data-testid="button-add-bar">{t('composerAddBar')}</button>
           <button type="button" className="button" disabled={song.length<=SLOTS_PER_BAR||song.slice(-SLOTS_PER_BAR).some(Boolean)} onClick={()=>{stop();setSong(current=>current.slice(0,-SLOTS_PER_BAR));setSelectedSlot(null)}} data-testid="button-remove-bar">{t('composerRemoveBar')}</button>
         </div>
-        <ComposerStaff song={song} clef={clef} timeSignature={timeSignature} t={t} selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot} activeBar={activeBeatBar} activeBeat={activeBeat}/>
+        <ComposerStaff song={song} clef={clef} timeSignature={timeSignature} t={t} selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot} activeBar={activeBeatBar} activeBeat={activeBeat} metronomeEnabled={metronomeEnabled} playing={playing} onToggleMetronome={()=>setMetronomeEnabled(enabled=>!enabled)}/>
         {selected&&<div className="composer-edit-panel" aria-label={t('editSelection',{item:eventName(selected,t)})}>
           <div className="composer-edit-heading"><strong>{t('editSlot',{number:Number(selectedSlot)+1})}</strong><span>{selected.rest?t('rest'):noteName(selected.pitch as number)}</span></div>
           {!selected.rest&&<div className="composer-edit-row"><span>{t('accidental')}</span><div className="composer-choice-group">
@@ -559,11 +607,28 @@ export default function ComposerMode({
 
         <div className="composer-actions">
           <button type="button" className="button primary" onClick={play} data-testid="button-play-composer">{playing?<><Square size={16}/> {t('stop')}</>:<><Play size={17}/> {t('playTune')}</>}</button>
+          <button type="button" className="button composer-save" onClick={()=>{setNewMelodyName('');setShowSaveMelodyForm(true);}} disabled={!song.some(item=>item&&!item.rest)} data-testid="button-save-composer-melody"><Save size={16}/> {t('saveMelody')}</button>
           <button type="button" className="button composer-remove" onClick={removeSelected} disabled={!selected} data-testid="button-remove-composer-note"><Trash2 size={16}/> {t('removeSelected')}</button>
         </div>
-        <div className="composer-metronome-control" data-testid="composer-metronome-control">
-          <div><strong>{t('metronome')}</strong><small>{playing?t('stopToChangeMetronome'):t(metronomeEnabled?'metronomeOnHint':'metronomeOffHint')}</small></div>
-          <button type="button" className={`composer-metronome-toggle ${metronomeEnabled?'enabled':''}`} aria-label={`${t('metronome')}: ${t(metronomeEnabled?'on':'off')}`} aria-pressed={metronomeEnabled} disabled={playing} onClick={()=>setMetronomeEnabled(enabled=>!enabled)} data-testid="button-toggle-composer-metronome">{t(metronomeEnabled?'on':'off')}</button>
+        {showSaveMelodyForm&&<form className="composer-save-form" onSubmit={event=>{event.preventDefault();saveCurrentMelody();}} data-testid="form-save-composer-melody">
+          <label htmlFor="composer-melody-name">{t('melodyName')}</label>
+          <input id="composer-melody-name" value={newMelodyName} onChange={event=>setNewMelodyName(event.target.value)} maxLength={48} autoFocus required/>
+          <button type="submit" className="button primary"><Save size={15}/>{t('saveMelody')}</button>
+          <button type="button" className="button" onClick={()=>setShowSaveMelodyForm(false)}>{t('cancel')}</button>
+        </form>}
+        <div className="composer-saved-melodies" data-testid="composer-saved-melodies">
+          <label htmlFor="composer-saved-melody">{t('savedMelodies')}</label>
+          {savedMelodies.length===0?<small>{t('noSavedMelodies')}</small>:<>
+            <select id="composer-saved-melody" value={selectedSavedMelodyId} onChange={event=>setSelectedSavedMelodyId(event.target.value)} data-testid="select-saved-composer-melody">
+              <option value="">{t('chooseSavedMelody')}</option>
+              {savedMelodies.map(melody=><option key={melody.id} value={melody.id}>{melody.name}</option>)}
+            </select>
+            <div className="composer-saved-actions">
+              <button type="button" className="button" onClick={loadSelectedMelody} disabled={!selectedSavedMelodyId} data-testid="button-load-composer-melody"><FolderOpen size={15}/>{t('loadMelody')}</button>
+              <button type="button" className="button composer-remove" onClick={deleteSelectedMelody} disabled={!selectedSavedMelodyId} data-testid="button-delete-composer-melody"><Trash2 size={15}/>{t('deleteMelody')}</button>
+            </div>
+          </>}
+          <small className="composer-saved-local-hint">{t('savedMelodiesLocalHint')}</small>
         </div>
 
         <div className="composer-section-title"><strong>{t('yourSong')}</strong><span>{t('moveOrReplace')}</span></div>

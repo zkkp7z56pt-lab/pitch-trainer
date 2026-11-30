@@ -1439,13 +1439,20 @@ button { cursor:pointer; }
 .composer-actions .button { min-width: 0; min-height: 48px; flex: 1; justify-content: center; padding: 8px; font-size: 12px; }
 .composer-actions .composer-remove { color: #625d83; background: #fff; }
 .composer-actions .button:disabled { opacity: .45; }
-.composer-metronome-control { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid #ddd8f1; border-radius:14px; background:#f8f7ff; }
-.composer-metronome-control > div { display:grid; gap:2px; }
+.composer-metronome-control { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:0 8px 4px; }
 .composer-metronome-control strong { color:#514b91; font:900 13px 'Baloo 2',sans-serif; }
-.composer-metronome-control small { color:#77738d; font-size:10px; font-weight:700; }
 .composer-metronome-toggle { min-width:74px; min-height:40px; padding:7px 14px; border:1px solid #d8d4e8; border-radius:12px; color:#58536f; background:#fff; font:900 12px 'Nunito',sans-serif; }
 .composer-metronome-toggle.enabled { border-color:#477b52; color:#fff; background:#477b52; }
 .composer-metronome-toggle:disabled { cursor:not-allowed; opacity:.55; }
+.composer-save-form { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:end; gap:8px; padding:12px; border:1px solid #e2def2; border-radius:14px; background:#fbfaff; }
+.composer-save-form label { grid-column:1/-1; color:#514b91; font-size:11px; font-weight:900; }
+.composer-save-form input,.composer-saved-melodies select { min-width:0; min-height:42px; padding:8px 10px; border:1px solid #dcd9f5; border-radius:10px; color:#514b91; background:#fff; font:700 13px 'Nunito',sans-serif; }
+.composer-save-form .button,.composer-saved-actions .button { min-height:42px; justify-content:center; padding:7px 10px; font-size:11px; }
+.composer-saved-melodies { display:grid; gap:8px; padding:12px; border:1px solid #e2def2; border-radius:14px; background:#fbfaff; }
+.composer-saved-melodies > label { color:#514b91; font:900 13px 'Baloo 2',sans-serif; }
+.composer-saved-melodies > small { color:#77738d; font-size:10px; font-weight:700; }
+.composer-saved-melodies .composer-saved-local-hint { color:#918da2; }
+.composer-saved-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .composer-play-settings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding: 12px; border: 1px solid #e2def2; border-radius: 15px; background: #fbfaff; }
 .composer-setting { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .composer-setting label { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #514b91; font-size: 11px; }
