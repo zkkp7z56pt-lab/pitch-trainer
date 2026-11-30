@@ -23,6 +23,11 @@ export function metronomeTimeline(barCount:number,meter:number):MetronomeTick[] 
   return [...countIn,...song];
 }
 
+export function audibleMetronomeTimeline(barCount:number,meter:number,continueDuringTune:boolean):MetronomeTick[] {
+  const timeline=metronomeTimeline(barCount,meter);
+  return continueDuringTune?timeline:timeline.filter(tick=>tick.countIn);
+}
+
 export function packBars(items:(ComposerEvent|null)[],meter:number):(ComposerEvent|null)[] {
   const bars:(ComposerEvent|null)[][]=[[]];
   for(const item of items){

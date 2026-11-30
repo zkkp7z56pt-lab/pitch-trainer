@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
-import {metronomeTimeline,packBars,playbackSteps,usedBeats,type ComposerEvent} from './composer-bars.ts';
+import {audibleMetronomeTimeline,metronomeTimeline,packBars,playbackSteps,usedBeats,type ComposerEvent} from './composer-bars.ts';
 
 const note=(duration:ComposerEvent['duration']='quarter'):ComposerEvent=>({pitch:48,accidental:'natural',duration,rest:false});
 
@@ -40,6 +40,14 @@ test('metronome timeline counts in, then accents each bar',()=>{
     {offsetBeats:7,bar:1,beat:1,accent:false,countIn:false},
     {offsetBeats:8,bar:1,beat:2,accent:false,countIn:false},
   ]);
+});
+test('count-in clicks remain when the metronome is off during the tune',()=>{
+  const countInOnly=audibleMetronomeTimeline(2,3,false);
+  assert.equal(countInOnly.length,3);
+  assert.ok(countInOnly.every(tick=>tick.countIn));
+  const continuous=audibleMetronomeTimeline(2,3,true);
+  assert.equal(continuous.length,9);
+  assert.deepEqual(continuous.slice(0,3),countInOnly);
 });
 test('reflow detects melodies too long for eight bars without dropping notes',()=>{
   const items=Array.from({length:32},()=>note());

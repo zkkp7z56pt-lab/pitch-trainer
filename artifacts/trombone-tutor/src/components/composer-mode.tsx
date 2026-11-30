@@ -2,7 +2,7 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } f
 import { Music2, Play, Square, Trash2 } from 'lucide-react';
 import type { Translate } from '@/lib/locales';
 import {recordReward} from '@/hooks/use-rewards';
-import {MAX_BARS,SLOTS_PER_BAR,metronomeTimeline,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
+import {MAX_BARS,SLOTS_PER_BAR,audibleMetronomeTimeline,metronomeTimeline,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
 import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from '@/lib/instrument-pitch';
 
 type Accidental = 'natural'|'sharp'|'flat';
@@ -154,18 +154,16 @@ function createMelodyWav(song:(ComposerEvent|null)[],tempo:number,referenceA4:nu
   view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
   view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
   writeText(36,'data');view.setUint32(40,totalFrames*2,true);
-  if(metronomeEnabled){
-    const songBeats=durations.reduce((sum,beats)=>sum+beats,0);
-    const barCount=Math.round(songBeats/timeSignature);
-    for(const tick of metronomeTimeline(barCount,timeSignature)){
-      const clickOffset=tick.offsetBeats*beatFrames;
-      const clickFrames=Math.min(Math.round(sampleRate*.055),beatFrames);
-      const frequency=tick.accent?1320:920;
-      const level=tick.accent ? 0.72 : 0.5;
-      for(let frame=0;frame<clickFrames;frame++){
-        const envelope=Math.exp(-frame/(sampleRate*.013))*Math.min(1,(clickFrames-frame)/(sampleRate*.004));
-        samples[clickOffset+frame]+=Math.sin(2*Math.PI*frequency*frame/sampleRate)*envelope*level*volumeScale;
-      }
+  const songBeats=durations.reduce((sum,beats)=>sum+beats,0);
+  const barCount=Math.round(songBeats/timeSignature);
+  for(const tick of audibleMetronomeTimeline(barCount,timeSignature,metronomeEnabled)){
+    const clickOffset=tick.offsetBeats*beatFrames;
+    const clickFrames=Math.min(Math.round(sampleRate*.055),beatFrames);
+    const frequency=tick.accent?1320:920;
+    const level=tick.accent ? 0.72 : 0.5;
+    for(let frame=0;frame<clickFrames;frame++){
+      const envelope=Math.exp(-frame/(sampleRate*.013))*Math.min(1,(clickFrames-frame)/(sampleRate*.004));
+      samples[clickOffset+frame]+=Math.sin(2*Math.PI*frequency*frame/sampleRate)*envelope*level*volumeScale;
     }
   }
   let frameOffset=countInFrames;
@@ -630,7 +628,7 @@ export default function ComposerMode({
             <select id="composer-time-signature" value={timeSignature} onChange={event=>changeMeter(Number(event.target.value) as TimeSignature)} aria-label={t('timeSignature')} data-testid="select-composer-time-signature">
               <option value={2}>2/4</option><option value={3}>3/4</option><option value={4}>4/4</option>
             </select>
-            <small>{metronomeEnabled?t('countInInfo',{beats:timeSignature}):t('countInSilentInfo')}</small>
+            <small>{t('countInInfo',{beats:timeSignature})}</small>
           </div>
         </div>
 
