@@ -550,7 +550,7 @@ const dictionaries: Record<LanguageCode,Dictionary> = {
     trumpetBbTreble:'B♭-Trompett · Violinschlëssel',
     euphoniumBbTreble:'B♭-Euphonium · Violinschlëssel',
     frenchHornTreble:'F-Horn · Violinschlëssel',
-    voiceInC:'Stëmm an C · Violinschlëssel',
+    voiceInC:'Stëmm an UT',
     soundsAsWritten:'Et kléngt wéi geschriwwen.',
     trumpetSoundsLower:'Déi geschriwwe Noute kléngen e Ganzton méi déif.',
     euphoniumSoundsLower:'Déi geschriwwe Noute kléngen eng Oktav an e Ganzton méi déif.',
