@@ -1,10 +1,11 @@
-export type InstrumentMode='trombone'|'trumpet'|'euphonium'|'horn';
+export type InstrumentMode='trombone'|'trumpet'|'euphonium'|'horn'|'voice';
 
 const WRITTEN_TO_SOUNDING_SEMITONES:Record<InstrumentMode,number>={
   trombone:0,
   trumpet:2,
   euphonium:14,
   horn:7,
+  voice:0,
 };
 
 export function toSoundingMidi(writtenMidi:number,instrument:InstrumentMode){

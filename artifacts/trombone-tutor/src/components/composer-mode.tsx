@@ -574,8 +574,9 @@ export default function ComposerMode({
             <option value="trumpet">{t('trumpetBbTreble')}</option>
             <option value="euphonium">{t('euphoniumBbTreble')}</option>
             <option value="horn">{t('frenchHornTreble')}</option>
+            <option value="voice">{t('voiceInC')}</option>
           </select>
-          <small>{instrument==='trombone'?t('soundsAsWritten'):instrument==='trumpet'?t('trumpetSoundsLower'):instrument==='euphonium'?t('euphoniumSoundsLower'):t('hornSoundsLower')}</small>
+          <small>{instrument==='trombone'||instrument==='voice'?t('soundsAsWritten'):instrument==='trumpet'?t('trumpetSoundsLower'):instrument==='euphonium'?t('euphoniumSoundsLower'):t('hornSoundsLower')}</small>
         </div>
 
         <div className="composer-section-title"><strong>{t('yourStaff')}</strong><span>{t(clef==='bass'?'bassClef':'trebleClef')}</span></div>

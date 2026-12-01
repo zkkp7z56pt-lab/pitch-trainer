@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {frequencyForMidi,toSoundingMidi,toWrittenMidi,type InstrumentMode} from './instrument-pitch.ts';
 
 test('written and sounding pitch conversion stays consistent for every instrument',()=>{
-  const offsets:Record<InstrumentMode,number>={trombone:0,trumpet:2,euphonium:14,horn:7};
+  const offsets:Record<InstrumentMode,number>={trombone:0,trumpet:2,euphonium:14,horn:7,voice:0};
   for(const [instrument,offset] of Object.entries(offsets) as [InstrumentMode,number][]){
     const sounding=toSoundingMidi(60,instrument);
     assert.equal(sounding,60-offset);

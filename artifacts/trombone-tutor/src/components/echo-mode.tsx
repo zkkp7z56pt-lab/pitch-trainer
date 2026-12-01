@@ -311,8 +311,9 @@ export default function EchoMode({instrument,setInstrument,referenceA4,t}:{instr
             <option value="trumpet">{t('trumpetBbTreble')}</option>
             <option value="euphonium">{t('euphoniumBbTreble')}</option>
             <option value="horn">{t('frenchHornTreble')}</option>
+            <option value="voice">{t('voiceInC')}</option>
           </select>
-          <small>{instrument==='trombone'?t('soundsAsWritten'):instrument==='trumpet'?t('trumpetSoundsLower'):instrument==='euphonium'?t('euphoniumSoundsLower'):t('hornSoundsLower')}</small>
+          <small>{instrument==='trombone'||instrument==='voice'?t('soundsAsWritten'):instrument==='trumpet'?t('trumpetSoundsLower'):instrument==='euphonium'?t('euphoniumSoundsLower'):t('hornSoundsLower')}</small>
         </div>
         <div className="echo-tempo-control">
           <label htmlFor="echo-tempo"><span>{t('echoTempo')}</span><strong>{t('beatsPerMinute',{tempo})}</strong></label>

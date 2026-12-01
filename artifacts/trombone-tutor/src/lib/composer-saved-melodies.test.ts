@@ -16,6 +16,11 @@ test('saved melodies load with notes and playback settings intact',()=>{
   assert.deepEqual(parseSavedMelodies(JSON.stringify([melody])),[melody]);
 });
 
+test('saved voice melodies remain valid and load at concert pitch',()=>{
+  const voiceMelody={...melody,instrument:'voice' as const};
+  assert.deepEqual(parseSavedMelodies(JSON.stringify([voiceMelody])),[voiceMelody]);
+});
+
 test('invalid saved melody data is ignored without breaking the library',()=>{
   const invalid={...melody,song:[
     {pitch:60,accidental:'natural',duration:'half',rest:false},

@@ -31,7 +31,7 @@ function isSavedMelody(value:unknown):value is SavedMelody {
   const song=value.song;
   const meter=value.timeSignature;
   const validMeter=meter===2||meter===3||meter===4;
-  const validInstrument=value.instrument==='trombone'||value.instrument==='trumpet'||value.instrument==='euphonium'||value.instrument==='horn';
+  const validInstrument=value.instrument==='trombone'||value.instrument==='trumpet'||value.instrument==='euphonium'||value.instrument==='horn'||value.instrument==='voice';
   const validSong=song.length>0&&song.length<=MAX_BARS*SLOTS_PER_BAR&&song.length%SLOTS_PER_BAR===0&&song.every(isEvent);
   if(!validSong||!validMeter)return false;
   const fitsMeter=Array.from({length:song.length/SLOTS_PER_BAR},(_,bar)=>{
