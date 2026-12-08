@@ -1,8 +1,8 @@
-import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { Minus, Music2, Play, Plus, Save, Square, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronDown, Minus, Music2, Play, Plus, Save, Square, Trash2 } from 'lucide-react';
 import type { Translate } from '@/lib/locales';
 import {recordReward} from '@/hooks/use-rewards';
-import {MAX_BARS,SLOTS_PER_BAR,audibleMetronomeTimeline,metronomeTimeline,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
+import {MAX_BARS,SLOTS_PER_BAR,audibleMetronomeTimeline,findNextAvailableSlot,metronomeTimeline,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
 import {loadSavedMelodies,persistSavedMelodies,type SavedMelody} from '@/lib/composer-saved-melodies';
 import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from '@/lib/instrument-pitch';
 
@@ -10,14 +10,6 @@ type Accidental = 'natural'|'sharp'|'flat';
 type Duration = 'eighth'|'quarter'|'half';
 type TimeSignature = 2|3|4;
 type ComposerEvent = { pitch:number|null; accidental:Accidental; duration:Duration; rest:boolean };
-type DragState = {
-  pointerId:number;
-  event:ComposerEvent;
-  fromIndex:number|null;
-  startX:number;
-  startY:number;
-  active:boolean;
-};
 
 const SLOT_COUNT = SLOTS_PER_BAR;
 const NOTE_NAMES = ['Do','Re','Mi','Fa','Sol','La','Si','Do'];
@@ -291,28 +283,30 @@ export default function ComposerMode({
   const [activeBeat,setActiveBeat] = useState<number|null>(null);
   const [showSaveMelodyForm,setShowSaveMelodyForm] = useState(false);
   const [newMelodyName,setNewMelodyName] = useState('');
-  const [dragPreview,setDragPreview] = useState<{name:string;x:number;y:number}|null>(null);
-  const [dropSlot,setDropSlot] = useState<number|null>(null);
-  const dragRef = useRef<DragState|null>(null);
-  const dragPointerYRef = useRef<number|null>(null);
-  const autoScrollFrameRef = useRef<number|undefined>(undefined);
+  const [editMenuOpen,setEditMenuOpen] = useState(false);
   const beatFrameRef = useRef<number|undefined>(undefined);
   const timerRef = useRef<number|undefined>(undefined);
   const audioRef = useRef<HTMLAudioElement|null>(null);
   const audioUrlRef = useRef<string|null>(null);
   const playSessionRef = useRef(0);
-  const suppressClickUntilRef = useRef(0);
   const notes = notePalette(paletteOctave);
   const octaves = instrument === 'trombone' ? [2,3,4,5] : [3,4,5,6];
   const clef = instrument === 'trombone' ? 'bass' : 'treble';
   const selected = selectedSlot === null ? null : song[selectedSlot];
+  const selectedOctave=selected&&!selected.rest&&selected.pitch!==null?Math.floor(selected.pitch/12)-1:paletteOctave;
+  const editableOctaves=octaves.includes(selectedOctave)?octaves:[...octaves,selectedOctave].sort((a,b)=>a-b);
+  const editableNotes=notePalette(selectedOctave);
+  const selectSlot=(index:number|null)=>{
+    setSelectedSlot(index);
+    setEditMenuOpen(index!==null&&Boolean(song[index]));
+  };
 
   useEffect(()=>{try{localStorage.setItem(BARS_KEY,JSON.stringify(song));}catch{/* Keep editing this session. */}},[song]);
   useEffect(()=>{try{localStorage.setItem(TEMPO_KEY,String(tempo));}catch{/* Keep tempo this session. */}},[tempo]);
   useEffect(()=>{try{localStorage.setItem(VOLUME_KEY,String(volume));}catch{/* Keep volume this session. */}},[volume]);
   useEffect(()=>{try{localStorage.setItem(TIME_SIGNATURE_KEY,String(timeSignature));}catch{/* Keep meter this session. */}},[timeSignature]);
   useEffect(()=>{try{localStorage.setItem(METRONOME_KEY,String(metronomeEnabled));}catch{/* Keep the setting this session. */}},[metronomeEnabled]);
-  useEffect(()=>()=>{playSessionRef.current+=1;if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);if(autoScrollFrameRef.current!==undefined)window.cancelAnimationFrame(autoScrollFrameRef.current);if(beatFrameRef.current!==undefined)window.cancelAnimationFrame(beatFrameRef.current);audioRef.current?.pause();if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);},[]);
+  useEffect(()=>()=>{playSessionRef.current+=1;if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);if(beatFrameRef.current!==undefined)window.cancelAnimationFrame(beatFrameRef.current);audioRef.current?.pause();if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);},[]);
 
   const clearAudio=useCallback(()=>{
     const audio=audioRef.current;
@@ -333,69 +327,6 @@ export default function ComposerMode({
     setActiveBeatBar(null);
     setActiveBeat(null);
   },[clearAudio]);
-
-  const beginDrag = (event:ReactPointerEvent<HTMLButtonElement>, draggedEvent:ComposerEvent, fromIndex:number|null) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    dragRef.current = {pointerId:event.pointerId,event:draggedEvent,fromIndex,startX:event.clientX,startY:event.clientY,active:false};
-    try {event.currentTarget.setPointerCapture(event.pointerId);} catch {/* Pointer events still finish on the source button. */}
-  };
-
-  const moveDrag = (event:ReactPointerEvent<HTMLButtonElement>) => {
-    const drag = dragRef.current;
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    if (!drag.active && Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)>7) drag.active = true;
-    if (!drag.active) return;
-    event.preventDefault();
-    dragPointerYRef.current=event.clientY;
-    if(autoScrollFrameRef.current===undefined){
-      const scrollNearEdge=()=>{
-        const y=dragPointerYRef.current;
-        if(y===null||y>=68&&y<=window.innerHeight-68){autoScrollFrameRef.current=undefined;return;}
-        window.scrollBy(0,y<68?-12:12);
-        autoScrollFrameRef.current=window.requestAnimationFrame(scrollNearEdge);
-      };
-      if(event.clientY<68||event.clientY>window.innerHeight-68)autoScrollFrameRef.current=window.requestAnimationFrame(scrollNearEdge);
-    }
-      setDragPreview({name:eventName(drag.event,t),x:event.clientX,y:event.clientY});
-    const hit = document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>('[data-composer-slot]');
-    setDropSlot(hit ? Number(hit.dataset.composerSlot) : null);
-  };
-
-  const finishDrag = (event:ReactPointerEvent<HTMLButtonElement>) => {
-    const drag = dragRef.current;
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    const hit = document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>('[data-composer-slot]');
-    const index = hit ? Number(hit.dataset.composerSlot) : null;
-    dragRef.current = null;
-    dragPointerYRef.current=null;
-    if(autoScrollFrameRef.current!==undefined){window.cancelAnimationFrame(autoScrollFrameRef.current);autoScrollFrameRef.current=undefined;}
-    if (drag.active && index !== null && index >= 0 && index < song.length) {
-      const candidate=[...song];
-      if(drag.fromIndex===null)candidate[index]=drag.event;
-      else [candidate[index],candidate[drag.fromIndex]]=[candidate[drag.fromIndex],candidate[index]];
-      const fits=Array.from({length:candidate.length/SLOTS_PER_BAR},(_,bar)=>usedBeats(candidate.slice(bar*SLOTS_PER_BAR,(bar+1)*SLOTS_PER_BAR))<=timeSignature).every(Boolean);
-      if(!fits){notify(t('composerBarFull'));setDragPreview(null);setDropSlot(null);return;}
-      stop();
-      if (drag.fromIndex === null) {
-        setSong(current=>current.map((item,slot)=>slot===index?drag.event:item));
-      } else if (drag.fromIndex !== index) {
-        setSong(current=>{
-          const next=[...current];
-          [next[index],next[drag.fromIndex as number]]=[next[drag.fromIndex as number],next[index]];
-          return next;
-        });
-      }
-      setSelectedSlot(index);
-      suppressClickUntilRef.current=performance.now()+350;
-    } else if (!drag.active && drag.fromIndex !== null) {
-      setSelectedSlot(drag.fromIndex);
-    }
-    setDragPreview(null);
-    setDropSlot(null);
-  };
-
-  const cancelDrag = () => {dragRef.current=null;dragPointerYRef.current=null;if(autoScrollFrameRef.current!==undefined){window.cancelAnimationFrame(autoScrollFrameRef.current);autoScrollFrameRef.current=undefined;}setDragPreview(null);setDropSlot(null);};
 
   const play = () => {
     if (playing) {stop();return;}
@@ -502,6 +433,21 @@ export default function ComposerMode({
 
   const addPaletteEvent=(pitch:number):ComposerEvent=>({pitch,accidental:'natural',duration:'quarter',rest:false});
   const addRestEvent=(duration:Duration):ComposerEvent=>({pitch:null,accidental:'natural',duration,rest:true});
+  const insertPaletteEvent=(event:ComposerEvent)=>{
+    let index=findNextAvailableSlot(song,timeSignature,event,selectedSlot);
+    let nextSong=song;
+    if(index===null){
+      if(song.length>=MAX_BARS*SLOTS_PER_BAR){notify(t('composerFull'));return;}
+      index=song.length;
+      nextSong=[...song,...emptySong()];
+    }
+    const next=[...nextSong];
+    next[index]=event;
+    stop();
+    setSong(next);
+    setSelectedSlot(index);
+    setEditMenuOpen(true);
+  };
   const updateSelected=(change:Partial<ComposerEvent>)=>{
     if(selectedSlot===null)return;
     const start=Math.floor(selectedSlot/SLOTS_PER_BAR)*SLOTS_PER_BAR;
@@ -513,13 +459,13 @@ export default function ComposerMode({
   const removeSelected=()=>{
     if(selectedSlot===null||!song[selectedSlot])return;
     stop();setSong(current=>current.map((item,index)=>index===selectedSlot?null:item));
-    setSelectedSlot(null);
+    setSelectedSlot(null);setEditMenuOpen(false);
   };
   const changeMeter=(meter:TimeSignature)=>{
     // Reflow notes rather than dropping them when a shorter meter is selected.
     const packed=packBars(song,meter);
     if(packed.length>MAX_BARS*SLOTS_PER_BAR){notify(t('composerTooLong'));return;}
-    stop();setSong(packed);setSelectedSlot(null);setTimeSignature(meter);
+    stop();setSong(packed);setSelectedSlot(null);setEditMenuOpen(false);setTimeSignature(meter);
   };
   const saveCurrentMelody=()=>{
     const name=newMelodyName.trim();
@@ -549,6 +495,7 @@ export default function ComposerMode({
     setInstrument(saved.instrument);
     setPaletteOctave(saved.instrument==='trombone'?3:4);
     setSelectedSlot(null);
+    setEditMenuOpen(false);
   },[setInstrument,stop,t]);
   useEffect(()=>{
     const handleLoad=(event:Event)=>{
@@ -583,23 +530,37 @@ export default function ComposerMode({
         <div className="composer-bars-controls">
           <strong>{t('composerBarCount',{count:song.length/SLOTS_PER_BAR})}</strong>
           <button type="button" className="button" aria-label={t('composerAddBar')} title={t('composerAddBar')} disabled={song.length>=MAX_BARS*SLOTS_PER_BAR} onClick={()=>{stop();setSong(current=>[...current,...emptySong()])}} data-testid="button-add-bar"><Plus size={16}/><span>{t('composerAddBar')}</span></button>
-          <button type="button" className="button" aria-label={t('composerRemoveBar')} title={t('composerRemoveBar')} disabled={song.length<=SLOTS_PER_BAR||song.slice(-SLOTS_PER_BAR).some(Boolean)} onClick={()=>{stop();setSong(current=>current.slice(0,-SLOTS_PER_BAR));setSelectedSlot(null)}} data-testid="button-remove-bar"><Minus size={16}/><span>{t('composerRemoveBar')}</span></button>
+          <button type="button" className="button" aria-label={t('composerRemoveBar')} title={t('composerRemoveBar')} disabled={song.length<=SLOTS_PER_BAR||song.slice(-SLOTS_PER_BAR).some(Boolean)} onClick={()=>{stop();setSong(current=>current.slice(0,-SLOTS_PER_BAR));setSelectedSlot(null);setEditMenuOpen(false)}} data-testid="button-remove-bar"><Minus size={16}/><span>{t('composerRemoveBar')}</span></button>
         </div>
-        <ComposerStaff song={song} clef={clef} timeSignature={timeSignature} t={t} selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot} activeBar={activeBeatBar} activeBeat={activeBeat} metronomeEnabled={metronomeEnabled} playing={playing} onToggleMetronome={()=>setMetronomeEnabled(enabled=>!enabled)}/>
-        {selected&&<div className="composer-edit-panel" aria-label={t('editSelection',{item:eventName(selected,t)})}>
-          <div className="composer-edit-heading"><strong>{t('editSlot',{number:Number(selectedSlot)+1})}</strong><span>{selected.rest?t('rest'):noteName(selected.pitch as number)}</span></div>
-          {!selected.rest&&<div className="composer-edit-row"><span>{t('accidental')}</span><div className="composer-choice-group">
-            {(['natural','sharp','flat'] as Accidental[]).map(accidental=><button key={accidental} type="button" className={selected.accidental===accidental?'active':''} aria-pressed={selected.accidental===accidental} onClick={()=>updateSelected({accidental})}>{accidentalMark(accidental)} <span>{t(accidental)}</span></button>)}
-          </div></div>}
-          {!selected.rest&&<div className="composer-edit-row"><span>{t('octave')}</span><div className="composer-choice-group">
-            {octaves.map(octave=>{
-              const currentOctave=Math.floor((selected.pitch as number)/12)-1;
-              return <button key={octave} type="button" className={currentOctave===octave?'active':''} aria-pressed={currentOctave===octave} onClick={()=>updateSelected({pitch:(selected.pitch as number)+(octave-currentOctave)*12})}>C{octave}</button>;
-            })}
-          </div></div>}
-          <div className="composer-edit-row"><span>{t(selected.rest?'restLength':'noteLength')}</span><div className="composer-choice-group">
-            {((selected.rest?['quarter','half']:['eighth','quarter','half']) as Duration[]).map(duration=><button key={duration} type="button" className={selected.duration===duration?'active':''} aria-pressed={selected.duration===duration} data-testid={`button-composer-duration-${duration}`} onClick={()=>updateSelected({duration})}>{duration==='eighth'?'♪ ':duration==='quarter'?'♩ ':'𝅗𝅥 '}{t(duration)}</button>)}
-          </div></div>
+        <ComposerStaff song={song} clef={clef} timeSignature={timeSignature} t={t} selectedSlot={selectedSlot} onSelectSlot={selectSlot} activeBar={activeBeatBar} activeBeat={activeBeat} metronomeEnabled={metronomeEnabled} playing={playing} onToggleMetronome={()=>setMetronomeEnabled(enabled=>!enabled)}/>
+        {selected&&<div className="composer-edit-dropdown">
+          <button type="button" className="composer-edit-trigger" aria-label={t('editSelection',{item:eventName(selected,t)})} aria-expanded={editMenuOpen} aria-controls={editMenuOpen?'composer-edit-menu':undefined} onClick={()=>setEditMenuOpen(open=>!open)} data-testid="button-toggle-note-options">
+            <span>{t('editSelection',{item:eventName(selected,t)})}</span><ChevronDown size={16} className={editMenuOpen?'expanded':''}/>
+          </button>
+          {editMenuOpen&&<div className="composer-edit-menu" id="composer-edit-menu" data-testid="composer-note-options">
+            {!selected.rest&&<>
+              <label className="composer-edit-field"><span>{t('noteNameLabel')}</span>
+                <select value={selected.pitch as number} onChange={event=>updateSelected({pitch:Number(event.target.value)})} aria-label={t('noteNameLabel')} data-testid="select-composer-note">
+                  {editableNotes.map(note=><option key={note.pitch} value={note.pitch}>{note.name}</option>)}
+                </select>
+              </label>
+              <label className="composer-edit-field"><span>{t('octave')}</span>
+                <select value={selectedOctave} onChange={event=>updateSelected({pitch:(selected.pitch as number)+(Number(event.target.value)-selectedOctave)*12})} aria-label={t('octave')} data-testid="select-composer-octave">
+                  {editableOctaves.map(octave=><option key={octave} value={octave}>C{octave}</option>)}
+                </select>
+              </label>
+              <label className="composer-edit-field"><span>{t('accidental')}</span>
+                <select value={selected.accidental} onChange={event=>updateSelected({accidental:event.target.value as Accidental})} aria-label={t('accidental')} data-testid="select-composer-accidental">
+                  {(['natural','sharp','flat'] as Accidental[]).map(accidental=><option key={accidental} value={accidental}>{accidentalMark(accidental)} {t(accidental)}</option>)}
+                </select>
+              </label>
+            </>}
+            <label className="composer-edit-field"><span>{t(selected.rest?'restLength':'noteLength')}</span>
+              <select value={selected.duration} onChange={event=>updateSelected({duration:event.target.value as Duration})} aria-label={t(selected.rest?'restLength':'noteLength')} data-testid="select-composer-duration">
+                {((selected.rest?['quarter','half']:['eighth','quarter','half']) as Duration[]).map(duration=><option key={duration} value={duration}>{duration==='eighth'?'♪ ':duration==='quarter'?'♩ ':'𝅗𝅥 '}{t(duration)}</option>)}
+              </select>
+            </label>
+          </div>}
         </div>}
 
         <div className="composer-actions">
@@ -624,17 +585,12 @@ export default function ComposerMode({
             <button
               key={index}
               type="button"
-              className={`composer-slot ${item?`note-color-${item.pitch===null?0:NOTE_COLOR_BY_PC[((item.pitch%12)+12)%12]??0}`:'empty'} ${selectedSlot===index?'selected':''} ${playingSlot===index?'playing':''} ${dropSlot===index?'drop-target':''}`}
-              data-composer-slot={index}
+              className={`composer-slot ${item?`note-color-${item.pitch===null?0:NOTE_COLOR_BY_PC[((item.pitch%12)+12)%12]??0}`:'empty'} ${selectedSlot===index?'selected':''} ${playingSlot===index?'playing':''}`}
               aria-label={item?`${t('slot',{number:index+1})}, ${eventName(item,t)}`:t('emptySlot',{number:index+1})}
-              onPointerDown={item?event=>beginDrag(event,item,index):undefined}
-              onPointerMove={moveDrag}
-              onPointerUp={finishDrag}
-              onPointerCancel={cancelDrag}
-              onClick={()=>{if(performance.now()>=suppressClickUntilRef.current)setSelectedSlot(index);}}
+              onClick={()=>selectSlot(index)}
             >
               <small>{index+1}</small>
-              <strong>{item?(item.rest?t('rest'):`${noteName(item.pitch as number)}${item.accidental==='natural'?'':accidentalMark(item.accidental)}`):t('drop')}</strong>
+              <strong>{item?(item.rest?t('rest'):`${noteName(item.pitch as number)}${item.accidental==='natural'?'':accidentalMark(item.accidental)}`):t('selectSpace')}</strong>
               {item&&<span className="composer-slot-duration">{item.duration==='half'?'½':item.duration==='eighth'?'⅛':'¼'}</span>}
             </button>
           )})}
@@ -642,24 +598,22 @@ export default function ComposerMode({
         </section>)}
         </div>
 
-        <div className="composer-palette-heading"><strong>{t('pickNoteBlock')}</strong><span>{t('dragNoteToSpace')}</span></div>
+        <div className="composer-palette-heading"><strong>{t('pickNoteBlock')}</strong><span>{t('addNoteHint')}</span></div>
         <div className="composer-octave-picker" role="group" aria-label={t('chooseOctaveForNewNotes')}>
           <strong>{t('noteOctave')}</strong>
           <div>{octaves.map(octave=><button key={octave} type="button" className={paletteOctave===octave?'active':''} aria-pressed={paletteOctave===octave} onClick={()=>setPaletteOctave(octave)} data-testid={`button-composer-octave-${octave}`}>C{octave}</button>)}</div>
         </div>
         <div className="composer-note-palette" aria-label={t('noteBlocks')}>
           {notes.map(note=>{
-            const dragged=addPaletteEvent(note.pitch);
-            return <button key={note.pitch} type="button" className={`composer-note-block note-color-${note.color}`} aria-label={t('dragNote',{note:note.name})} onPointerDown={event=>beginDrag(event,dragged,null)} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={cancelDrag}>{note.name}</button>;
+            return <button key={note.pitch} type="button" className={`composer-note-block note-color-${note.color}`} aria-label={t('addNoteAction',{note:note.name})} onClick={()=>insertPaletteEvent(addPaletteEvent(note.pitch))} data-testid={`button-add-note-${note.pitch}`}>{note.name}</button>;
           })}
         </div>
 
-        <div className="composer-palette-heading"><strong>{t('addRest')}</strong><span>{t('dragRestToSpace')}</span></div>
+        <div className="composer-palette-heading"><strong>{t('addRest')}</strong><span>{t('addRestHint')}</span></div>
         <div className="composer-rest-palette">
           {(['quarter','half'] as Duration[]).map(duration=>{
-            const dragged=addRestEvent(duration);
             const restName=t(duration==='quarter'?'quarterRest':'halfRest');
-            return <button key={duration} type="button" className="composer-rest-block" aria-label={t('dragRest',{rest:restName})} onPointerDown={event=>beginDrag(event,dragged,null)} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={cancelDrag}>
+            return <button key={duration} type="button" className="composer-rest-block" aria-label={t('addRestAction',{rest:restName})} onClick={()=>insertPaletteEvent(addRestEvent(duration))} data-testid={`button-add-rest-${duration}`}>
               <span className="composer-rest-symbol" aria-hidden="true"><svg viewBox="0 0 24 32">{duration==='quarter'?<path d="M16 2 8 14l8 5-8 11" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>:<path d="M3 10h18v9H3z" fill="currentColor"/>}</svg></span><strong>{restName}</strong>
             </button>;
           })}
@@ -684,7 +638,6 @@ export default function ComposerMode({
           <input id="composer-tempo" type="range" min="60" max="140" step="1" value={tempo} onChange={event=>setTempo(Number(event.target.value))} aria-label={t('songSpeed')} data-testid="slider-composer-tempo"/>
         </div>
       </section>
-      {dragPreview&&<div className="composer-drag-preview" style={{left:dragPreview.x,top:dragPreview.y}}>{dragPreview.name}</div>}
     </div>
   );
 }

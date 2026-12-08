@@ -40,6 +40,21 @@ export function packBars(items:(ComposerEvent|null)[],meter:number):(ComposerEve
   }
   return bars.flatMap(bar=>[...bar,...Array<null>(SLOTS_PER_BAR-bar.length).fill(null)]);
 }
+
+export function findNextAvailableSlot(song:(ComposerEvent|null)[],meter:number,event:ComposerEvent,preferredIndex:number|null=null):number|null {
+  const start=preferredIndex===null?0:Math.min(song.length,preferredIndex+(song[preferredIndex]?1:0));
+  const candidates=[
+    ...Array.from({length:song.length-start},(_,offset)=>start+offset),
+    ...Array.from({length:start},(_,index)=>index),
+  ];
+  return candidates.find(index=>{
+    if(song[index])return false;
+    const barStart=Math.floor(index/SLOTS_PER_BAR)*SLOTS_PER_BAR;
+    const bar=song.slice(barStart,barStart+SLOTS_PER_BAR);
+    return usedBeats(bar)+beatsFor(event)<=meter;
+  })??null;
+}
+
 export function playbackSteps(song:(ComposerEvent|null)[],meter:number){
   const steps:{item:ComposerEvent;index:number|null}[]=[];
   for(let start=0;start<song.length;start+=SLOTS_PER_BAR){

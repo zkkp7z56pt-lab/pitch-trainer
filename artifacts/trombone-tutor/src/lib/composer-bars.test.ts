@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
-import {audibleMetronomeTimeline,metronomeTimeline,packBars,playbackSteps,usedBeats,type ComposerEvent} from './composer-bars.ts';
+import {audibleMetronomeTimeline,findNextAvailableSlot,metronomeTimeline,packBars,playbackSteps,usedBeats,type ComposerEvent} from './composer-bars.ts';
 
 const note=(duration:ComposerEvent['duration']='quarter'):ComposerEvent=>({pitch:48,accidental:'natural',duration,rest:false});
 
@@ -26,6 +26,20 @@ test('pads each partial or empty bar with silent beats',()=>{
   assert.equal(usedBeats(steps.map(step=>step.item)),6);
   assert.equal(steps.filter(step=>step.index!==null).length,1);
   assert.ok(steps.filter(step=>step.index===null).every(step=>step.item.rest));
+});
+test('click insertion starts at the selected empty space or after the selected note',()=>{
+  const song=Array<ComposerEvent|null>(16).fill(null);
+  song[2]=note();
+  assert.equal(findNextAvailableSlot(song,4,note(),5),5);
+  assert.equal(findNextAvailableSlot(song,4,note(),2),3);
+});
+test('click insertion skips full bars and honors the selected note duration',()=>{
+  const song=Array<ComposerEvent|null>(16).fill(null);
+  for(let index=0;index<4;index++)song[index]=note();
+  assert.equal(findNextAvailableSlot(song,4,note(),0),8);
+  const twoBeatSong=Array<ComposerEvent|null>(8).fill(null);
+  twoBeatSong[0]=note('half');
+  assert.equal(findNextAvailableSlot(twoBeatSong,2,note(),0),null);
 });
 test('metronome timeline counts in, then accents each bar',()=>{
   const ticks=metronomeTimeline(2,3);
