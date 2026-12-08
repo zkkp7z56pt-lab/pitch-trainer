@@ -17,6 +17,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
   const [draftOctaveShift,setDraftOctaveShift]=useState<EasyComposerOctaveShift>(0);
   const [selectedEventIndex,setSelectedEventIndex]=useState<number|null>(null);
   const [activeEventIndex,setActiveEventIndex]=useState<number|null>(null);
+  const [activeProgress,setActiveProgress]=useState(0);
   const [playing,setPlaying]=useState(false);
   const audioRef=useRef<HTMLAudioElement|null>(null);
   const audioUrlRef=useRef<string|null>(null);
@@ -44,6 +45,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
     clearAudio();
     setPlaying(false);
     setActiveEventIndex(null);
+    setActiveProgress(0);
   },[clearAudio]);
 
   useEffect(()=>()=> {
@@ -93,15 +95,22 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
   };
 
   const addNote=()=>{
-    if(selectedEventIndex!==null)return;
     if(playing)stopPlayback();
-    if(!canAddEasyComposerEvent(events,duration,meter,MAX_BARS)){
+    const noteToAdd=selectedEvent
+      ? {pitch:selectedEvent.pitch,duration:selectedEvent.duration,accidental:selectedEvent.accidental??'natural'}
+      : {pitch:easyComposerNaturalMidi(draftPitchIndex,baseOctave+draftOctaveShift),duration:selectedDuration,accidental:draftAccidental};
+    if(!canAddEasyComposerEvent(events,noteToAdd.duration,meter,MAX_BARS)){
       notify(t('easyComposerFull'));
       return;
     }
-    const pitch=easyComposerNaturalMidi(draftPitchIndex,baseOctave+draftOctaveShift);
-    const next=[...events,{pitch,duration:selectedDuration,accidental:draftAccidental}];
-    setEvents(next);
+    setEvents([...events,noteToAdd]);
+    if(selectedEvent){
+      setDraftPitchIndex(easyComposerPitchClassIndex(selectedEvent.pitch));
+      setDraftOctaveShift(Math.max(-1,Math.min(1,easyComposerMidiOctave(selectedEvent.pitch)-baseOctave)) as EasyComposerOctaveShift);
+      setDraftAccidental(selectedEvent.accidental??'natural');
+      setSelectedDuration(selectedEvent.duration);
+      setSelectedEventIndex(null);
+    }
   };
 
   const selectMeter=(next:EasyComposerMeter)=>{
@@ -174,6 +183,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
       clearAudio();
       setPlaying(false);
       setActiveEventIndex(null);
+      setActiveProgress(0);
     };
     audio.onended=finish;
     audio.onerror=()=>{
@@ -189,6 +199,9 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
         const beat=audio.currentTime*tempo/60;
         const active=placements.find(({event,startBeat})=>beat>=startBeat&&beat<startBeat+easyComposerDurationBeats(event.duration));
         setActiveEventIndex(active?.index??null);
+        setActiveProgress(active
+          ? Math.max(0,Math.min(1,(beat-active.startBeat)/easyComposerDurationBeats(active.event.duration)))
+          : 0);
         animationFrameRef.current=window.requestAnimationFrame(updateActiveEvent);
       };
       updateActiveEvent();
@@ -210,6 +223,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
     duration={duration}
     selectedEventIndex={selectedEventIndex}
     activeEventIndex={activeEventIndex}
+    activeProgress={activeProgress}
     isEditing={selectedEventIndex!==null}
     playing={playing}
     t={t}

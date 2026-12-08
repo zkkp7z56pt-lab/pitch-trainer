@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
-import { Music2, Play, Square, Trash2, Plus, RotateCcw, Timer, Music } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Music2, Play, Square, Trash2, RotateCcw, Timer, Music } from "lucide-react";
 import {
   easyComposerStaffStep,
   easyComposerTimeline,
@@ -24,6 +24,7 @@ type EasyComposerSurfaceProps = {
   duration: EasyComposerDuration;
   selectedEventIndex: number | null;
   activeEventIndex: number | null;
+  activeProgress: number;
   isEditing: boolean;
   playing: boolean;
   t: Translate;
@@ -47,9 +48,8 @@ const BEATS: Record<EasyComposerDuration, number> = { eighth: 0.5, quarter: 1, h
 const STAFF_TOP = 65;
 const STAFF_BOTTOM = 129;
 const STAFF_STEP_PX = (STAFF_BOTTOM - STAFF_TOP) / 8;
-const MEASURE_WIDTH = 470;
-const MUSIC_START = 145;
-const MUSIC_WIDTH = 292;
+const BEAT_WIDTH = 58;
+const FIRST_BEAT_X = 126;
 
 function tr(t: Translate, key: string, values?: Record<string, string | number>) {
   return t(key as Parameters<Translate>[0], values);
@@ -66,127 +66,45 @@ function yForPitch(pitch: number, clef: ComposerClef) {
   return STAFF_BOTTOM - easyComposerStaffStep(pitch, clef) * STAFF_STEP_PX;
 }
 
-type PlacedEvent = { event: EasyComposerEvent; index: number; beat: number };
-type Measure = { events: PlacedEvent[] };
-
-function makeMeasures(events: EasyComposerEvent[], meter: EasyComposerMeter): Measure[] {
-  const timeline = easyComposerTimeline(events, meter);
-  const count = Math.max(1, Math.ceil(timeline.totalBeats / meter));
-  const result = Array.from({ length: count }, () => ({ events: [] } as Measure));
-  timeline.placements.forEach(({ event, index, startBeat }) => {
-    const measureIndex = Math.floor(startBeat / meter);
-    result[measureIndex]?.events.push({ event, index, beat: startBeat - measureIndex * meter });
-  });
-  return result;
-}
-
-function ScoreMeasure({
-  measure,
-  number,
-  meter,
-  clef,
-  selectedEventIndex,
-  activeEventIndex,
-  onSelectEvent,
-  t,
-}: {
-  measure: Measure;
-  number: number;
-  meter: EasyComposerMeter;
-  clef: ComposerClef;
-  selectedEventIndex: number | null;
-  activeEventIndex: number | null;
-  onSelectEvent: (index: number) => void;
-  t: Translate;
-}) {
-  const xAtBeat = (beat: number) => MUSIC_START + (beat / meter) * MUSIC_WIDTH;
-  return (
-    <svg
-      className="easy-composer__measure"
-      viewBox={`0 -8 ${MEASURE_WIDTH} 218`}
-      role="group"
-      aria-label={`${tr(t, "composerBar", { number })}, ${meter}/4`}
-      data-testid={`easy-composer-measure-${number - 1}`}
-    >
-      <text x="18" y="22" className="easy-composer__measure-label">{tr(t, "composerBar", { number })}</text>
-      {[0, 2, 4, 6, 8].map((step) => {
-        const y = STAFF_BOTTOM - step * STAFF_STEP_PX;
-        return <line key={step} className="easy-composer__staff-line" x1="12" y1={y} x2={MEASURE_WIDTH - 10} y2={y} />;
-      })}
-      <text x="30" y="112" className="easy-composer__clef" aria-hidden="true">{clef === "bass" ? "𝄢" : "𝄞"}</text>
-      <text x="93" y="91" textAnchor="middle" className="easy-composer__time">{meter}</text>
-      <text x="93" y="113" textAnchor="middle" className="easy-composer__time">4</text>
-      <line x1={MEASURE_WIDTH - 12} y1="55" x2={MEASURE_WIDTH - 12} y2="142" className="easy-composer__barline" />
-      {measure.events.map(({ event, index, beat }) => {
-        const x = xAtBeat(beat + BEATS[event.duration] / 2);
-        const y = yForPitch(event.pitch, clef);
-        const selected = selectedEventIndex === index;
-        const active = activeEventIndex === index;
-        const stemUp = y > STAFF_TOP + 4 * STAFF_STEP_PX;
-        const stemX = stemUp ? x + 8 : x - 8;
-        const stemEndY = y + (stemUp ? -36 : 36);
-        const outside = y > STAFF_BOTTOM
-          ? Math.ceil((y - STAFF_BOTTOM) / STAFF_STEP_PX)
-          : y < STAFF_TOP ? Math.ceil((STAFF_TOP - y) / STAFF_STEP_PX) : 0;
-        const ledgerYs = Array.from({ length: Math.floor(outside / 2) }, (_, i) =>
-          y > STAFF_BOTTOM ? STAFF_BOTTOM + (i + 1) * STAFF_STEP_PX * 2 : STAFF_TOP - (i + 1) * STAFF_STEP_PX * 2,
-        );
-        return (
-          <g
-            key={index}
-            className={`easy-composer__note${selected ? " selected" : ""}${active ? " playing" : ""}`}
-            role="button"
-            tabIndex={0}
-            aria-label={`${tr(t, "slot", { number: index + 1 })}, ${noteName(event.pitch, event.accidental)}, ${tr(t, event.accidental ?? "natural")}, ${tr(t, event.duration)}`}
-            aria-pressed={selected}
-            data-testid={`easy-composer-note-${index}`}
-            onClick={() => onSelectEvent(index)}
-            onKeyDown={(keyEvent) => {
-              if (keyEvent.key === "Enter" || keyEvent.key === " ") {
-                keyEvent.preventDefault();
-                onSelectEvent(index);
-              }
-            }}
-          >
-            {ledgerYs.map((ledgerY, i) => <line key={i} className="easy-composer__ledger" x1={x - 14} y1={ledgerY} x2={x + 14} y2={ledgerY} />)}
-            <text x={x} y={Math.max(19, y - 14)} textAnchor="middle" className="easy-composer__note-label">{noteName(event.pitch, event.accidental)}</text>
-            {event.accidental && event.accidental !== "natural" && <text x={x - 17} y={y + 5} textAnchor="middle" className="easy-composer__accidental">{event.accidental === "sharp" ? "♯" : "♭"}</text>}
-            <ellipse
-              cx={x}
-              cy={y}
-              rx="9.5"
-              ry="6.5"
-              transform={`rotate(-18 ${x} ${y})`}
-              className={`easy-composer__note-head${event.duration === "half" ? " easy-composer__note-head--open" : " easy-composer__note-head--filled"}`}
-            />
-            {event.duration !== "half" && <line className="easy-composer__note-stem" x1={stemX} y1={y} x2={stemX} y2={stemEndY} />}
-            {event.duration === "eighth" && <path className="easy-composer__flag" d={stemUp
-              ? `M ${stemX} ${stemEndY} C ${stemX + 16} ${stemEndY + 6}, ${stemX + 13} ${stemEndY + 16}, ${stemX + 3} ${stemEndY + 20} C ${stemX + 9} ${stemEndY + 12}, ${stemX + 7} ${stemEndY + 8}, ${stemX} ${stemEndY + 6}`
-              : `M ${stemX} ${stemEndY} C ${stemX - 16} ${stemEndY - 6}, ${stemX - 13} ${stemEndY - 16}, ${stemX - 3} ${stemEndY - 20} C ${stemX - 9} ${stemEndY - 12}, ${stemX - 7} ${stemEndY - 8}, ${stemX} ${stemEndY - 6}`} />}
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
+type ScorePlacement = { event: EasyComposerEvent; index: number; startBeat: number };
 
 export function EasyComposerSurface({
   events, clef, meter, tempo, pitchIndex, octaveShift, accidental, duration, selectedEventIndex,
-  activeEventIndex, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
+  activeEventIndex, activeProgress, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
   onAccidentalChange, onDurationChange, onMeterChange, onTempoChange, onAddNote,
   onNewNote, onSelectEvent, onRemoveSelected, onRemoveLast, onPlay,
 }: EasyComposerSurfaceProps) {
-  const measures = useMemo(() => makeMeasures(events, meter), [events, meter]);
+  const timeline = useMemo(() => easyComposerTimeline(events, meter), [events, meter]);
+  const measureCount = Math.max(1, Math.ceil(timeline.totalBeats / meter));
+  const placements: ScorePlacement[] = timeline.placements.map(({ event, index, startBeat }) => ({
+    event, index, startBeat,
+  }));
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const [scoreViewportWidth, setScoreViewportWidth] = useState(0);
   const previousLengthRef = useRef(events.length);
-  const full = events.length > 0 && easyComposerTimeline(events, meter).totalBeats >= meter * 8;
+  const full = events.length > 0 && timeline.totalBeats >= meter * 8;
+
+  useEffect(() => {
+    const viewport = scrollerRef.current;
+    if (!viewport) return;
+    const updateWidth = () => setScoreViewportWidth(Math.max(0, viewport.clientWidth - 30));
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(viewport);
+    updateWidth();
+    return () => observer.disconnect();
+  }, []);
+
+  const beatWidth = scoreViewportWidth > 0
+    ? Math.max(BEAT_WIDTH, Math.min(160, (scoreViewportWidth - FIRST_BEAT_X - 16) / meter))
+    : BEAT_WIDTH;
+  const scoreWidth = FIRST_BEAT_X + measureCount * meter * beatWidth + 8;
 
   useEffect(() => {
     if (events.length > previousLengthRef.current && scrollerRef.current) {
       scrollerRef.current.scrollTo({ left: scrollerRef.current.scrollWidth, behavior: "smooth" });
     }
     previousLengthRef.current = events.length;
-  }, [events.length, measures.length]);
+  }, [events.length, measureCount]);
 
   useEffect(() => {
     if (activeEventIndex === null || !scrollerRef.current) return;
@@ -214,12 +132,128 @@ export function EasyComposerSurface({
           <span className="easy-composer__clef-label" data-testid="easy-composer-clef">{tr(t, clef === "bass" ? "bassClef" : "trebleClef")}</span>
         </div>
         <div className="easy-composer__scroll-shell">
-          <div className="easy-composer__staff-wrap" data-testid="easy-composer-score" ref={scrollerRef} tabIndex={0} aria-label={tr(t, "easyComposerScoreHint")}>
-            <div className="easy-composer__score-track">
-              {measures.map((measure, measureIndex) => (
-                <ScoreMeasure key={measureIndex} measure={measure} number={measureIndex + 1} meter={meter} clef={clef} selectedEventIndex={selectedEventIndex} activeEventIndex={activeEventIndex} onSelectEvent={onSelectEvent} t={t} />
-              ))}
-            </div>
+          <div
+            className="easy-composer__staff-wrap"
+            data-testid="easy-composer-score-tap-area"
+            ref={scrollerRef}
+            tabIndex={0}
+            role="group"
+            aria-label={tr(t, "easyComposerTapStaff")}
+            onKeyDown={(keyEvent) => {
+              if (keyEvent.target !== keyEvent.currentTarget) return;
+              if (keyEvent.key === "Enter" || keyEvent.key === " ") {
+                keyEvent.preventDefault();
+                onAddNote();
+              }
+            }}
+          >
+            <svg
+              className="easy-composer__score-track"
+              viewBox={`0 -8 ${scoreWidth} 218`}
+              width={scoreWidth}
+              height="210"
+              role="group"
+              aria-label={tr(t, "easyComposerScoreHint")}
+              data-testid="easy-composer-score"
+              onClick={onAddNote}
+            >
+              <rect x="0" y="-8" width={scoreWidth} height="218" fill="transparent" pointerEvents="all" aria-hidden="true" />
+              {[0, 2, 4, 6, 8].map((step) => {
+                const y = STAFF_BOTTOM - step * STAFF_STEP_PX;
+                return <line key={step} className="easy-composer__staff-line" x1="12" y1={y} x2={scoreWidth - 7} y2={y} />;
+              })}
+              <text x="28" y="112" className="easy-composer__clef" aria-hidden="true">{clef === "bass" ? "𝄢" : "𝄞"}</text>
+              <text x="91" y="91" textAnchor="middle" className="easy-composer__time">{meter}</text>
+              <text x="91" y="113" textAnchor="middle" className="easy-composer__time">4</text>
+              {Array.from({ length: measureCount }, (_, measureIndex) => {
+                const barX = FIRST_BEAT_X + (measureIndex + 1) * meter * beatWidth;
+                return (
+                  <g key={measureIndex}>
+                    <text x={FIRST_BEAT_X + measureIndex * meter * beatWidth + 8} y="22" className="easy-composer__measure-label">{tr(t, "composerBar", { number: measureIndex + 1 })}</text>
+                    <line
+                      x1={barX}
+                      y1="55"
+                      x2={barX}
+                      y2="142"
+                      className="easy-composer__barline"
+                      data-testid={`easy-composer-barline-${measureIndex}`}
+                    />
+                  </g>
+                );
+              })}
+              {placements.map(({ event, index, startBeat }) => {
+                const x = FIRST_BEAT_X + (startBeat + BEATS[event.duration] / 2) * beatWidth;
+                const y = yForPitch(event.pitch, clef);
+                const selected = selectedEventIndex === index;
+                const active = activeEventIndex === index;
+                const stemUp = y > STAFF_TOP + 4 * STAFF_STEP_PX;
+                const stemX = stemUp ? x + 8 : x - 8;
+                const stemEndY = y + (stemUp ? -36 : 36);
+                const outside = y > STAFF_BOTTOM
+                  ? Math.ceil((y - STAFF_BOTTOM) / STAFF_STEP_PX)
+                  : y < STAFF_TOP ? Math.ceil((STAFF_TOP - y) / STAFF_STEP_PX) : 0;
+                const ledgerYs = Array.from({ length: Math.floor(outside / 2) }, (_, i) =>
+                  y > STAFF_BOTTOM ? STAFF_BOTTOM + (i + 1) * STAFF_STEP_PX * 2 : STAFF_TOP - (i + 1) * STAFF_STEP_PX * 2,
+                );
+                const barWidth = BEATS[event.duration] * beatWidth * 0.72;
+                const progress = active ? Math.max(0, Math.min(1, activeProgress)) : 0;
+                return (
+                  <g
+                    key={index}
+                    className={`easy-composer__note${selected ? " selected" : ""}${active ? " playing" : ""}`}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${tr(t, "slot", { number: index + 1 })}, ${noteName(event.pitch, event.accidental)}, ${tr(t, event.accidental ?? "natural")}, ${tr(t, event.duration)}`}
+                    aria-pressed={selected}
+                    data-testid={`easy-composer-note-${index}`}
+                    onClick={(clickEvent) => {
+                      clickEvent.stopPropagation();
+                      onSelectEvent(index);
+                    }}
+                    onKeyDown={(keyEvent) => {
+                      keyEvent.stopPropagation();
+                      if (keyEvent.key === "Enter" || keyEvent.key === " ") {
+                        keyEvent.preventDefault();
+                        onSelectEvent(index);
+                      }
+                    }}
+                  >
+                    {ledgerYs.map((ledgerY, i) => <line key={i} className="easy-composer__ledger" x1={x - 14} y1={ledgerY} x2={x + 14} y2={ledgerY} />)}
+                    <text x={x} y={Math.max(19, y - 14)} textAnchor="middle" className="easy-composer__note-label">{noteName(event.pitch, event.accidental)}</text>
+                    {event.accidental && event.accidental !== "natural" && <text x={x - 17} y={y + 5} textAnchor="middle" className="easy-composer__accidental">{event.accidental === "sharp" ? "♯" : "♭"}</text>}
+                    <ellipse
+                      cx={x}
+                      cy={y}
+                      rx="9.5"
+                      ry="6.5"
+                      transform={`rotate(-18 ${x} ${y})`}
+                      className={`easy-composer__note-head${event.duration === "half" ? " easy-composer__note-head--open" : " easy-composer__note-head--filled"}`}
+                    />
+                    <line className="easy-composer__note-stem" x1={stemX} y1={y} x2={stemX} y2={stemEndY} />
+                    {event.duration === "eighth" && <path className="easy-composer__flag" d={stemUp
+                      ? `M ${stemX} ${stemEndY} C ${stemX + 16} ${stemEndY + 6}, ${stemX + 13} ${stemEndY + 16}, ${stemX + 3} ${stemEndY + 20} C ${stemX + 9} ${stemEndY + 12}, ${stemX + 7} ${stemEndY + 8}, ${stemX} ${stemEndY + 6}`
+                      : `M ${stemX} ${stemEndY} C ${stemX - 16} ${stemEndY - 6}, ${stemX - 13} ${stemEndY - 16}, ${stemX - 3} ${stemEndY - 20} C ${stemX - 9} ${stemEndY - 12}, ${stemX - 7} ${stemEndY - 8}, ${stemX} ${stemEndY - 6}`} />}
+                    <rect
+                      x={x - barWidth / 2}
+                      y="176"
+                      width={barWidth}
+                      height="7"
+                      rx="3.5"
+                      className="easy-composer__duration-track"
+                      data-testid={`easy-composer-duration-bar-${index}`}
+                    />
+                    <rect
+                      x={x - barWidth / 2}
+                      y="176"
+                      width={barWidth * progress}
+                      height="7"
+                      rx="3.5"
+                      className="easy-composer__duration-fill"
+                    />
+                  </g>
+                );
+              })}
+            </svg>
             {events.length === 0 && (
               <div className="easy-composer__empty" data-testid="easy-composer-empty">
                 <span className="easy-composer__empty-mark"><Music size={19} /></span>
@@ -302,12 +336,6 @@ export function EasyComposerSurface({
             </section>
           </div>
         </div>
-        {!isEditing && (
-          <div className="easy-composer__add-bar">
-            <span className="easy-composer__add-summary" data-testid="easy-composer-next-note">{noteName(pitchValue, accidental)} <i>·</i> {tr(t, duration)}</span>
-            <button type="button" className="easy-composer__add-button" data-testid="easy-composer-add-note" onClick={onAddNote}><Plus size={19} strokeWidth={2.7} />{tr(t, "easyComposerAddNote")}</button>
-          </div>
-        )}
       </section>
     </main>
   );
