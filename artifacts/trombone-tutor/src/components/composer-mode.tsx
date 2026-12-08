@@ -5,6 +5,7 @@ import {recordReward} from '@/hooks/use-rewards';
 import {MAX_BARS,SLOTS_PER_BAR,audibleMetronomeTimeline,metronomeTimeline,packBars,playbackSteps,usedBeats} from '@/lib/composer-bars';
 import {loadSavedMelodies,persistSavedMelodies,type SavedMelody} from '@/lib/composer-saved-melodies';
 import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from '@/lib/instrument-pitch';
+import SimpleComposerView from '@/components/simple-composer-view';
 
 type Accidental = 'natural'|'sharp'|'flat';
 type Duration = 'eighth'|'quarter'|'half';
@@ -25,6 +26,7 @@ const DEGREES = [0,2,4,5,7,9,11,12];
 const NOTE_COLOR_BY_PC: Record<number,number> = {0:0,2:2,4:4,5:5,7:7,9:9,11:11};
 const NOTES_KEY = 'trombone-composer-notes';
 const BARS_KEY = 'trombone-composer-bars';
+const SIMPLE_BARS_KEY = 'trombone-simple-composer-bars';
 const TEMPO_KEY = 'trombone-composer-tempo';
 const VOLUME_KEY = 'trombone-composer-volume';
 const TIME_SIGNATURE_KEY = 'trombone-composer-time-signature';
@@ -59,12 +61,12 @@ function loadMetronomeEnabled() {
   try {return localStorage.getItem(METRONOME_KEY)!=='false'} catch {return true}
 }
 
-function loadSong(): (ComposerEvent|null)[] {
+function loadSong(simple=false): (ComposerEvent|null)[] {
   try {
-    const savedBars=localStorage.getItem(BARS_KEY);
-    const saved = savedBars??localStorage.getItem(NOTES_KEY);
+    const savedBars=localStorage.getItem(simple?SIMPLE_BARS_KEY:BARS_KEY);
+    const saved = savedBars??(simple?null:localStorage.getItem(NOTES_KEY));
     const items = saved ? JSON.parse(saved) : null;
-    if (!Array.isArray(items) || !items.length || items.length>MAX_BARS*SLOTS_PER_BAR || items.length%SLOTS_PER_BAR!==0) return emptySong();
+    if (!Array.isArray(items) || !items.length || items.length>MAX_BARS*SLOTS_PER_BAR || items.length%SLOTS_PER_BAR!==0 || (simple&&items.length>SLOTS_PER_BAR)) return emptySong();
     const parsed: (ComposerEvent|null)[]=items.map(item => {
       if (item === null) return null;
       if (typeof item === 'number') {
@@ -84,6 +86,7 @@ function loadSong(): (ComposerEvent|null)[] {
       };
       return null;
     });
+    if(simple)return [...parsed,...Array<null>(SLOTS_PER_BAR-parsed.length).fill(null)];
     const meter=loadTimeSignature();
     return savedBars?parsed:packBars(parsed,meter);
   } catch {
@@ -266,22 +269,30 @@ function ComposerStaff({song,clef,timeSignature,t,selectedSlot,onSelectSlot,acti
 }
 
 export default function ComposerMode({
+  mode='advanced',
   referenceA4,
   instrument,
   setInstrument,
   t,
   notify,
+  onOpenFullComposer,
 }:{
+  mode?:'advanced'|'simple';
   referenceA4:number;
   instrument:InstrumentMode;
   setInstrument:(mode:InstrumentMode)=>void;
   t:Translate;
   notify:(message:string)=>void;
+  onOpenFullComposer?:()=>void;
 }) {
-  const [song,setSong] = useState<(ComposerEvent|null)[]>(loadSong);
+  const simpleMode=mode==='simple';
+  const [song,setSong] = useState<(ComposerEvent|null)[]>(()=>loadSong(simpleMode));
   const [tempo,setTempo] = useState(loadTempo);
   const [volume,setVolume] = useState(loadVolume);
   const [timeSignature,setTimeSignature] = useState<TimeSignature>(loadTimeSignature);
+  const activeTimeSignature:TimeSignature=simpleMode?4:timeSignature;
+  const activeTempo=simpleMode?84:tempo;
+  const activeVolume=simpleMode?100:volume;
   const [metronomeEnabled,setMetronomeEnabled] = useState(loadMetronomeEnabled);
   const [paletteOctave,setPaletteOctave] = useState(()=>instrument==='trombone'?3:4);
   const [selectedSlot,setSelectedSlot] = useState<number|null>(null);
@@ -307,7 +318,7 @@ export default function ComposerMode({
   const clef = instrument === 'trombone' ? 'bass' : 'treble';
   const selected = selectedSlot === null ? null : song[selectedSlot];
 
-  useEffect(()=>{try{localStorage.setItem(BARS_KEY,JSON.stringify(song));}catch{/* Keep editing this session. */}},[song]);
+  useEffect(()=>{try{localStorage.setItem(simpleMode?SIMPLE_BARS_KEY:BARS_KEY,JSON.stringify(song));}catch{/* Keep editing this session. */}},[simpleMode,song]);
   useEffect(()=>{try{localStorage.setItem(TEMPO_KEY,String(tempo));}catch{/* Keep tempo this session. */}},[tempo]);
   useEffect(()=>{try{localStorage.setItem(VOLUME_KEY,String(volume));}catch{/* Keep volume this session. */}},[volume]);
   useEffect(()=>{try{localStorage.setItem(TIME_SIGNATURE_KEY,String(timeSignature));}catch{/* Keep meter this session. */}},[timeSignature]);
@@ -374,7 +385,7 @@ export default function ComposerMode({
       const candidate=[...song];
       if(drag.fromIndex===null)candidate[index]=drag.event;
       else [candidate[index],candidate[drag.fromIndex]]=[candidate[drag.fromIndex],candidate[index]];
-      const fits=Array.from({length:candidate.length/SLOTS_PER_BAR},(_,bar)=>usedBeats(candidate.slice(bar*SLOTS_PER_BAR,(bar+1)*SLOTS_PER_BAR))<=timeSignature).every(Boolean);
+      const fits=Array.from({length:candidate.length/SLOTS_PER_BAR},(_,bar)=>usedBeats(candidate.slice(bar*SLOTS_PER_BAR,(bar+1)*SLOTS_PER_BAR))<=activeTimeSignature).every(Boolean);
       if(!fits){notify(t('composerBarFull'));setDragPreview(null);setDropSlot(null);return;}
       stop();
       if (drag.fromIndex === null) {
@@ -404,9 +415,9 @@ export default function ComposerMode({
       return;
     }
     const session=++playSessionRef.current;
-    const steps=playbackSteps(song,timeSignature);
-    const beatTimeline=metronomeTimeline(song.length/SLOTS_PER_BAR,timeSignature);
-    const millisecondsPerBeat=60000/tempo;
+    const steps=playbackSteps(song,activeTimeSignature);
+    const beatTimeline=metronomeTimeline(song.length/SLOTS_PER_BAR,activeTimeSignature);
+    const millisecondsPerBeat=60000/activeTempo;
     let index=0;
     const playNext=()=>{
       if (session!==playSessionRef.current) return;
@@ -422,7 +433,7 @@ export default function ComposerMode({
       timerRef.current=window.setTimeout(playNext,millisecondsPerBeat*duration);
     };
     try {
-      const audioUrl=URL.createObjectURL(createMelodyWav(steps.map(step=>step.item),tempo,referenceA4,instrument,volume,timeSignature,metronomeEnabled));
+      const audioUrl=URL.createObjectURL(createMelodyWav(steps.map(step=>step.item),activeTempo,referenceA4,instrument,activeVolume,activeTimeSignature,metronomeEnabled));
       const audio=new Audio();
       audio.preload='auto';
       audio.src=audioUrl;
@@ -460,11 +471,11 @@ export default function ComposerMode({
       setPlaying(true);
       void playRequest.then(()=>{
         if(session!==playSessionRef.current)return;
-        timerRef.current=window.setTimeout(playNext,millisecondsPerBeat*timeSignature);
+        timerRef.current=window.setTimeout(playNext,millisecondsPerBeat*activeTimeSignature);
         let lastBeatIndex=-1;
         const updateBeat=()=>{
           if(session!==playSessionRef.current||audio.paused||audio.ended)return;
-          const beatIndex=Math.min(beatTimeline.length-1,Math.floor(audio.currentTime/(60/tempo)));
+          const beatIndex=Math.min(beatTimeline.length-1,Math.floor(audio.currentTime/(60/activeTempo)));
           if(beatIndex>=0&&beatIndex!==lastBeatIndex){
             const tick=beatTimeline[beatIndex];
             setActiveBeatBar(tick.bar);
@@ -506,7 +517,7 @@ export default function ComposerMode({
     if(selectedSlot===null)return;
     const start=Math.floor(selectedSlot/SLOTS_PER_BAR)*SLOTS_PER_BAR;
     const candidate=song.slice(start,start+SLOTS_PER_BAR).map((item,index)=>start+index===selectedSlot&&item?{...item,...change}:item);
-    if(usedBeats(candidate)>timeSignature){notify(t('composerBarFull'));return;}
+    if(usedBeats(candidate)>activeTimeSignature){notify(t('composerBarFull'));return;}
     stop();
     setSong(current=>current.map((item,index)=>index===selectedSlot&&item?{...item,...change}:item));
   };
@@ -521,15 +532,15 @@ export default function ComposerMode({
     if(packed.length>MAX_BARS*SLOTS_PER_BAR){notify(t('composerTooLong'));return;}
     stop();setSong(packed);setSelectedSlot(null);setTimeSignature(meter);
   };
-  const saveCurrentMelody=()=>{
-    const name=newMelodyName.trim();
+  const saveCurrentMelody=(nameOverride?:string)=>{
+    const name=(nameOverride??newMelodyName).trim();
     if(!name||!song.some(item=>item&&!item.rest))return;
     const saved:SavedMelody={
       id:crypto.randomUUID(),
       name,
       song:[...song],
-      tempo,
-      timeSignature,
+      tempo:activeTempo,
+      timeSignature:activeTimeSignature,
       instrument,
       savedAt:Date.now(),
     };
@@ -541,15 +552,27 @@ export default function ComposerMode({
   };
   const loadSavedMelodyById=useCallback((id:string)=>{
     const saved=loadSavedMelodies().find(item=>item.id===id);
-    if(!saved||!window.confirm(t('confirmLoadMelody')))return;
+    if(!saved)return;
+    const savedEvents=saved.song.filter((item):item is ComposerEvent=>item!==null);
+    if(simpleMode&&(
+      savedEvents.length>4||
+      saved.timeSignature!==4||
+      savedEvents.some(item=>item.rest||item.pitch===null||item.duration!=='quarter'||item.accidental!=='natural')
+    )){
+      notify(t('simpleLoadInFullComposer'));
+      return;
+    }
+    if((!simpleMode||song.some(item=>item!==null))&&!window.confirm(t('confirmLoadMelody')))return;
     stop();
-    setSong([...saved.song]);
+    setSong(simpleMode
+      ? [...savedEvents,...Array<null>(SLOTS_PER_BAR-savedEvents.length).fill(null)]
+      : [...saved.song]);
     setTempo(saved.tempo);
-    setTimeSignature(saved.timeSignature);
+    if(!simpleMode)setTimeSignature(saved.timeSignature);
     setInstrument(saved.instrument);
     setPaletteOctave(saved.instrument==='trombone'?3:4);
     setSelectedSlot(null);
-  },[setInstrument,stop,t]);
+  },[notify,setInstrument,simpleMode,song,stop,t]);
   useEffect(()=>{
     const handleLoad=(event:Event)=>{
       const id=(event as CustomEvent<{id?:string}>).detail?.id;
@@ -558,6 +581,39 @@ export default function ComposerMode({
     window.addEventListener('composer-load-saved-melody',handleLoad);
     return ()=>window.removeEventListener('composer-load-saved-melody',handleLoad);
   },[loadSavedMelodyById]);
+
+  const addSimpleNote=(pitch:number)=>{
+    const index=song.slice(0,4).findIndex(item=>item===null);
+    if(index<0){notify(t('simpleSongFull'));return;}
+    stop();
+    setSong(current=>current.map((item,slot)=>slot===index?addPaletteEvent(pitch):item));
+  };
+  const undoSimpleNote=()=>{
+    const index=song.slice(0,4).map((item,slot)=>item?slot:-1).filter(slot=>slot>=0).at(-1);
+    if(index===undefined)return;
+    stop();
+    setSong(current=>current.map((item,slot)=>slot===index?null:item));
+  };
+  const saveSimpleMelody=()=>saveCurrentMelody(t('simpleMelodyName',{number:loadSavedMelodies().length+1}));
+
+  if(simpleMode){
+    return <SimpleComposerView
+      t={t}
+      beats={song.slice(0,4).map((item,index)=>({
+        label:item&&!item.rest&&item.pitch!==null?noteName(item.pitch):null,
+        color:item?.pitch===null?0:NOTE_COLOR_BY_PC[((item?.pitch??0)%12+12)%12]??0,
+        playing:playingSlot===index,
+      }))}
+      choices={notes.slice(0,4).map(({pitch,name,color})=>({pitch,label:name,color}))}
+      playing={playing}
+      canSave={song.some(item=>item&&!item.rest&&item.pitch!==null)}
+      onChooseNote={addSimpleNote}
+      onUndo={undoSimpleNote}
+      onPlay={play}
+      onSave={saveSimpleMelody}
+      onOpenFullComposer={onOpenFullComposer??(()=>undefined)}
+    />;
+  }
 
   return (
     <div className="composer-page page-wrap">

@@ -117,11 +117,13 @@ function App() {
    previousXp.current=xp;
  },[xp,studentLevel,studentRank,notify,t]);
   const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
-   const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
+   const composer=<ComposerMode key="advanced" mode="advanced" referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
+   const simpleComposer=<ComposerMode key="simple" mode="simple" referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify} onOpenFullComposer={()=>setLocation('/composer')}/>;
    const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t}/>;
   const modeOptions=[
    {id:'pitch',path:'/pitch',label:t('pitchTrainer'),icon:AudioLines,active:location==='/'||location==='/pitch',testId:'link-mode-pitch'},
    {id:'composer',path:'/composer',label:t('composer'),icon:ListMusic,active:location==='/composer',testId:'link-mode-composer'},
+   {id:'simple-composer',path:'/composer/simple',label:t('simpleComposer'),icon:Music2,active:location==='/composer/simple',testId:'link-mode-simple-composer'},
    {id:'echo',path:'/echo',label:t('echoMode'),icon:Volume2,active:location==='/echo',testId:'link-mode-echo'},
    {id:'missions',path:'/missions',label:t('miniMissions'),icon:Target,active:location==='/missions',testId:'link-mode-missions'},
   ];
@@ -149,11 +151,12 @@ function App() {
             })}
           </DropdownMenuContent>
         </DropdownMenu>
-        {location==='/composer'&&<ComposerSavedMelodiesMenu t={t} notify={notify}/>}
+        {(location==='/composer'||location==='/composer/simple')&&<ComposerSavedMelodiesMenu t={t} notify={notify}/>}
      </nav>
      <label className="language-control"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={event=>{if(isLanguageCode(event.target.value))setLanguage(event.target.value)}} data-testid="select-language">{LANGUAGE_OPTIONS.map(option=><option key={option.code} value={option.code}>{option.label}</option>)}</select></label>
    </header>
    <Switch>
+     <Route path="/composer/simple">{simpleComposer}</Route>
      <Route path="/composer">{composer}</Route>
       <Route path="/echo">{echo}</Route>
       <Route path="/missions"><MiniMissions language={language} t={t}/></Route>
