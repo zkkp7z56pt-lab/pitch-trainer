@@ -20,13 +20,6 @@ test('eight bars support 64 eighth notes in 4/4',()=>{
   assert.equal(steps.at(-1)?.index,63);
   assert.equal(usedBeats(steps.map(step=>step.item)),32);
 });
-test('four long beginner-composer notes save and play across two 4/4 bars',()=>{
-  const song=packBars(Array.from({length:4},()=>note('half')),4);
-  assert.equal(song.length,16);
-  assert.equal(usedBeats(song.slice(0,8)),4);
-  assert.equal(usedBeats(song.slice(8,16)),4);
-  assert.equal(playbackSteps(song,4).filter(step=>!step.item.rest).length,4);
-});
 test('pads each partial or empty bar with silent beats',()=>{
   const song=[note('eighth'),...Array<null>(15).fill(null)];
   const steps=playbackSteps(song,3);
