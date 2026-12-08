@@ -151,7 +151,6 @@
   transform-origin: center;
 }
 
-.easy-composer__note-hit-area { fill: transparent; }
 .easy-composer__note:hover { transform: translateY(-2px); }
 .easy-composer__note:focus-visible { outline: none; filter: drop-shadow(0 0 3px rgba(38, 116, 93, .6)); }
 .easy-composer__note-head { stroke: #26745d; stroke-width: 2.3; }
@@ -202,96 +201,6 @@
 }
 
 .easy-composer__empty svg { flex: 0 0 auto; color: #41836a; }
-
-.easy-composer__pitch-picker,
-.easy-composer__note-picker {
-  display: grid;
-  gap: 10px;
-  margin: 0 18px 14px;
-  padding: 14px;
-  border: 1px solid #e1e9df;
-  border-radius: 18px;
-  background: #f8faf3;
-}
-
-.easy-composer__picker-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.easy-composer__picker-heading strong,
-.easy-composer__note-picker > strong {
-  color: #45665c;
-  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
-  font-size: 15px;
-  font-weight: 900;
-}
-
-.easy-composer__picker-heading span {
-  color: var(--ec-muted);
-  font-size: 11px;
-  font-weight: 700;
-  text-align: right;
-}
-
-.easy-composer__pitch-buttons {
-  display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.easy-composer__pitch-button,
-.easy-composer__note-picker-button {
-  display: flex;
-  min-width: 0;
-  min-height: 48px;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 7px 8px;
-  border: 1px solid #d7e3d9;
-  border-bottom-width: 3px;
-  border-radius: 12px;
-  color: #557067;
-  background: #fff;
-  font: 900 12px "Nunito", sans-serif;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.easy-composer__pitch-button:hover,
-.easy-composer__note-picker-button:hover { border-color: #9fc7ae; }
-.easy-composer__pitch-button:focus-visible,
-.easy-composer__note-picker-button:focus-visible { outline: 3px solid rgba(215, 168, 61, .65); outline-offset: 2px; }
-
-.easy-composer__note-picker-list {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 2px 5px;
-  touch-action: pan-x;
-}
-
-.easy-composer__note-picker-button {
-  min-width: 88px;
-  flex: 0 0 auto;
-  flex-direction: column;
-}
-
-.easy-composer__note-picker-button small {
-  color: var(--ec-muted);
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.easy-composer__note-picker-button[aria-pressed="true"] {
-  border-color: #d26e4d;
-  color: #9b4e38;
-  background: #fff3ed;
-}
-
 .easy-composer__full {
   margin: 0 18px 14px;
   color: #a3543f;
@@ -486,13 +395,6 @@
   .easy-composer__card { border-radius: 19px; }
   .easy-composer__section-heading { padding: 14px 13px 8px; }
   .easy-composer__staff-wrap { gap: 5px; padding: 5px 5px 12px; }
-  .easy-composer__pitch-picker,
-  .easy-composer__note-picker { gap: 8px; margin: 0 11px 11px; padding: 10px; border-radius: 14px; }
-  .easy-composer__picker-heading { align-items: flex-start; flex-direction: column; gap: 2px; }
-  .easy-composer__picker-heading span { text-align: left; }
-  .easy-composer__pitch-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .easy-composer__pitch-button { min-height: 48px; font-size: 13px; }
-  .easy-composer__note-picker-button { min-width: 82px; min-height: 52px; }
   .easy-composer__controls { grid-template-columns: 1fr; gap: 9px; padding: 0 11px 12px; }
   .easy-composer__control-panel { padding: 12px; }
   .easy-composer__choice { min-width: 0; flex: 1; }

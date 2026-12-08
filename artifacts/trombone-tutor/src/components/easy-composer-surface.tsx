@@ -179,14 +179,6 @@ function MeasureStaff({
               }
             }}
           >
-            <rect
-              className="easy-composer__note-hit-area"
-              x={x - 24}
-              y={y - 22}
-              width="48"
-              height="44"
-              aria-hidden="true"
-            />
             {ledgerYs.map((ledgerY, ledgerIndex) => <line key={ledgerIndex} className="easy-composer__ledger" x1={x - 14} y1={ledgerY} x2={x + 14} y2={ledgerY} />)}
             <text x={x} y={Math.max(22, y - 14)} textAnchor="middle" className="easy-composer__note-label">{pitchLabel(event.pitch, event.accidental)}</text>
             {accidentalSymbol && <text x={x - 17} y={y + 5} textAnchor="middle" className="easy-composer__accidental">{accidentalSymbol}</text>}
@@ -274,49 +266,6 @@ export function EasyComposerSurface({
             </div>
           )}
         </div>
-        <section className="easy-composer__pitch-picker" aria-label={translated(t, "easyComposerChoosePitch")}>
-          <div className="easy-composer__picker-heading">
-            <strong>{translated(t, "easyComposerChoosePitch")}</strong>
-            <span>{translated(t, "easyComposerTapStaff")}</span>
-          </div>
-          <div className="easy-composer__pitch-buttons" role="group" aria-label={translated(t, "easyComposerChoosePitch")}>
-            {pitchOptions.map((pitch) => {
-              const adjustedPitch = pitch + octaveShift * 12;
-              const label = pitchLabel(adjustedPitch, nextAccidental);
-              return (
-                <button
-                  key={pitch}
-                  type="button"
-                  className="easy-composer__pitch-button"
-                  aria-label={translated(t, "addNoteAction", { note: label })}
-                  data-testid={`easy-composer-pitch-${pitch}`}
-                  onClick={() => onAddPitch(pitch)}
-                >{label}</button>
-              );
-            })}
-          </div>
-        </section>
-        {events.length > 0 && (
-          <section className="easy-composer__note-picker" aria-label={translated(t, "easyComposerSelectNote")}>
-            <strong>{translated(t, "easyComposerSelectNote")}</strong>
-            <div className="easy-composer__note-picker-list">
-              {events.map((event, index) => (
-                <button
-                  key={`${event.pitch}-${index}`}
-                  type="button"
-                  className="easy-composer__note-picker-button"
-                  aria-label={`${translated(t, "slot", { number: index + 1 })}, ${pitchLabel(event.pitch, event.accidental)}, ${translated(t, event.duration)}`}
-                  aria-pressed={selectedEventIndex === index}
-                  data-testid={`easy-composer-select-note-${index}`}
-                  onClick={() => onSelectEvent(index)}
-                >
-                  <span>{index + 1}. {pitchLabel(event.pitch, event.accidental)}</span>
-                  <small>{translated(t, event.duration)}</small>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
         {full && <p className="easy-composer__full" role="status" data-testid="easy-composer-full">{translated(t, "easyComposerFull")}</p>}
 
         <div className="easy-composer__controls">
