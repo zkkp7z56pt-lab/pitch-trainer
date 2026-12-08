@@ -1406,12 +1406,14 @@ button { cursor:pointer; }
 .composer-staff-empty { fill: #c9c5d7; font: 900 20px 'Nunito',sans-serif; }
 .composer-staff-name { fill: #514b91; font: 900 11px 'Nunito',sans-serif; }
 .composer-accidental-mark { fill: #514b91; font: 900 21px 'Noto Music','Segoe UI Symbol',serif; }
-.composer-edit-dropdown { overflow: hidden; border: 1px solid #ddd8f1; border-radius: 14px; background: #f8f7ff; }
-.composer-edit-trigger { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border: 0; color: #4b4587; background: transparent; font: 900 13px 'Nunito',sans-serif; text-align: left; cursor: pointer; }
-.composer-edit-trigger .expanded { transform: rotate(180deg); }
-.composer-edit-menu { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; padding: 11px; border-top: 1px solid #e3def1; }
-.composer-edit-field { display: grid; min-width: 0; gap: 4px; color: #77738d; font-size: 10px; font-weight: 900; }
-.composer-edit-field select { width: 100%; min-height: 40px; min-width: 0; padding: 6px 8px; border: 1px solid #d8d4e8; border-radius: 10px; color: #514b91; background: #fff; font: 800 11px 'Nunito',sans-serif; }
+.composer-edit-panel { display: grid; gap: 9px; padding: 12px; border: 1px solid #ddd8f1; border-radius: 15px; background: #f8f7ff; }
+.composer-edit-heading, .composer-edit-row { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+.composer-edit-heading strong { color: #4b4587; font: 900 15px 'Baloo 2',sans-serif; }
+.composer-edit-heading span, .composer-edit-row > span { color: #77738d; font-size: 11px; font-weight: 800; }
+.composer-choice-group { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.composer-choice-group button { min-height: 40px; padding: 6px 9px; border: 1px solid #d8d4e8; border-radius: 11px; color: #58536f; background: #fff; font: 800 11px 'Nunito',sans-serif; }
+.composer-choice-group button.active { border-color: #665bb2; color: #fff; background: #665bb2; }
+.composer-choice-group button span { font-size: 10px; }
 .composer-actions { display: flex; gap: 8px; }
 .composer-actions .button { min-width: 0; min-height: 48px; flex: 1; justify-content: center; padding: 8px; font-size: 12px; }
 .composer-actions .composer-remove { color: #625d83; background: #fff; }
@@ -1504,4 +1506,5 @@ button { cursor:pointer; }
   .composer-song-grid, .composer-note-palette { gap: 6px; }
   .composer-slot { min-height: 56px; }
   .composer-note-block { min-height: 51px; }
+  .composer-choice-group button { padding-right: 7px; padding-left: 7px; }
 }
