@@ -1,0 +1,357 @@
+.easy-composer {
+  --ec-ink: #273b47;
+  --ec-muted: #687b83;
+  --ec-line: #c7d6d4;
+  --ec-paper: #fffdf5;
+  --ec-mint: #dff1e7;
+  --ec-green: #26745d;
+  --ec-coral: #dc7859;
+  --ec-sun: #e9bb56;
+  display: grid;
+  gap: 20px;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(12px, 3vw, 26px);
+  color: var(--ec-ink);
+  font-family: "Nunito", "Trebuchet MS", sans-serif;
+}
+
+.easy-composer *,
+.easy-composer *::before,
+.easy-composer *::after { box-sizing: border-box; }
+
+.easy-composer__intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+}
+
+.easy-composer__mark {
+  display: grid;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid #b7d9c9;
+  border-radius: 16px;
+  color: var(--ec-green);
+  background: var(--ec-mint);
+}
+
+.easy-composer__intro h1 {
+  margin: 0;
+  color: #294e4d;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-size: clamp(25px, 4vw, 34px);
+  font-weight: 900;
+  letter-spacing: -.035em;
+  line-height: 1.05;
+}
+
+.easy-composer__intro p {
+  max-width: 620px;
+  margin: 6px 0 0;
+  color: var(--ec-muted);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.easy-composer__card {
+  overflow: hidden;
+  border: 1px solid #dce7df;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(233, 187, 86, .12), transparent 34%),
+    var(--ec-paper);
+  box-shadow: 0 9px 30px rgba(48, 80, 68, .08);
+}
+
+.easy-composer__section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 12px;
+}
+
+.easy-composer__section-heading strong {
+  color: #365955;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.easy-composer__clef-label {
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: #5e786f;
+  background: #edf5ee;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.easy-composer__staff-wrap {
+  display: grid;
+  gap: 10px;
+  padding: 6px 12px 15px;
+}
+
+.easy-composer__measure {
+  overflow: visible;
+  width: 100%;
+  min-width: 0;
+  border-radius: 14px;
+  background: rgba(255,255,255,.56);
+}
+
+.easy-composer__staff-line {
+  stroke: var(--ec-line);
+  stroke-width: 1.7;
+}
+
+.easy-composer__barline {
+  stroke: #76938a;
+  stroke-width: 2;
+}
+
+.easy-composer__clef {
+  fill: #3a6d5d;
+  font-family: "Noto Music", "Segoe UI Symbol", serif;
+  font-size: 55px;
+}
+
+.easy-composer__time {
+  fill: #365955;
+  font: 900 20px "Nunito", sans-serif;
+}
+
+.easy-composer__measure-label {
+  fill: #92a39b;
+  font: 800 10px "Nunito", sans-serif;
+  letter-spacing: .08em;
+}
+
+.easy-composer__tap-area {
+  fill: transparent;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.easy-composer__tap-area:focus-visible {
+  fill: rgba(68, 144, 111, .07);
+  outline: none;
+}
+
+.easy-composer__note {
+  cursor: pointer;
+  transition: transform .14s ease, opacity .14s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.easy-composer__note:hover { transform: translateY(-2px); }
+.easy-composer__note:focus-visible { outline: none; filter: drop-shadow(0 0 3px rgba(38, 116, 93, .6)); }
+.easy-composer__note-head { stroke: #26745d; stroke-width: 2.3; }
+.easy-composer__note-head--filled { fill: #26745d; }
+.easy-composer__note-head--open { fill: var(--ec-paper); }
+.easy-composer__note-stem, .easy-composer__flag {
+  fill: none;
+  stroke: #26745d;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.easy-composer__ledger { stroke: #91aaa0; stroke-width: 1.6; }
+.easy-composer__note-label {
+  fill: #54766a;
+  font: 900 11px "Nunito", sans-serif;
+}
+.easy-composer__note.selected .easy-composer__note-head {
+  stroke: #d26e4d;
+  stroke-width: 3.5;
+}
+.easy-composer__note.selected .easy-composer__note-head--filled { fill: #d26e4d; }
+.easy-composer__note.playing .easy-composer__note-head {
+  stroke: #d9a72e;
+  stroke-width: 4;
+}
+.easy-composer__note.playing .easy-composer__note-head--filled { fill: #e9bb56; }
+.easy-composer__note.selected.playing .easy-composer__note-head { stroke: #b96e35; }
+
+.easy-composer__empty {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 650px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  border: 1px dashed #b8d4c4;
+  border-radius: 14px;
+  color: #58766a;
+  background: #f2f8f0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.easy-composer__empty svg { flex: 0 0 auto; color: #41836a; }
+.easy-composer__full {
+  margin: 0 18px 14px;
+  color: #a3543f;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.easy-composer__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr);
+  gap: 14px;
+  padding: 0 18px 18px;
+}
+
+.easy-composer__control-panel {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #e1e9df;
+  border-radius: 18px;
+  background: #f8faf3;
+}
+
+.easy-composer__control-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 11px;
+  color: #45665c;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.easy-composer__duration-row,
+.easy-composer__meter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.easy-composer__choice {
+  display: inline-flex;
+  min-width: 84px;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid #d7e3d9;
+  border-bottom-width: 3px;
+  border-radius: 13px;
+  color: #557067;
+  background: #fff;
+  font: 900 12px "Nunito", sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .14s ease, background-color .14s ease, border-color .14s ease;
+}
+.easy-composer__choice:hover { transform: translateY(-1px); border-color: #9fc7ae; }
+.easy-composer__choice:active { transform: translateY(1px); }
+.easy-composer__choice[aria-pressed="true"] {
+  border-color: #34795f;
+  color: #fff;
+  background: #34795f;
+}
+.easy-composer__choice:focus-visible,
+.easy-composer__action:focus-visible,
+.easy-composer__range:focus-visible {
+  outline: 3px solid rgba(215, 168, 61, .65);
+  outline-offset: 2px;
+}
+
+.easy-composer__rhythm-symbol {
+  min-width: 18px;
+  font-family: "Noto Music", "Segoe UI Symbol", serif;
+  font-size: 23px;
+  line-height: 1;
+}
+.easy-composer__meter-choice { min-width: 58px; font-size: 15px; }
+
+.easy-composer__tempo-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  color: #45665c;
+  font-size: 12px;
+  font-weight: 900;
+}
+.easy-composer__tempo-value {
+  color: #648178;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: right;
+}
+.easy-composer__range {
+  width: 100%;
+  min-height: 30px;
+  margin: 0;
+  accent-color: #34795f;
+  cursor: pointer;
+}
+
+.easy-composer__action-row {
+  display: flex;
+  gap: 9px;
+  margin-top: 14px;
+}
+.easy-composer__action {
+  display: inline-flex;
+  min-height: 47px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border: 1px solid #d5e1d8;
+  border-bottom-width: 3px;
+  border-radius: 14px;
+  color: #536e65;
+  background: #fff;
+  font: 900 13px "Nunito", sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .14s ease, background-color .14s ease;
+}
+.easy-composer__action:hover:not(:disabled) { transform: translateY(-1px); }
+.easy-composer__action:active:not(:disabled) { transform: translateY(1px); }
+.easy-composer__action:disabled { cursor: not-allowed; opacity: .46; }
+.easy-composer__action--play {
+  flex: 1;
+  border-color: #34795f;
+  color: #fff;
+  background: #34795f;
+}
+.easy-composer__action--play:hover:not(:disabled) { background: #28654f; }
+.easy-composer__action--remove { color: #9b5946; }
+
+@media (max-width: 700px) {
+  .easy-composer { gap: 14px; padding: 11px; }
+  .easy-composer__intro { gap: 11px; }
+  .easy-composer__mark { flex-basis: 42px; width: 42px; height: 42px; border-radius: 14px; }
+  .easy-composer__intro p { font-size: 12px; }
+  .easy-composer__card { border-radius: 19px; }
+  .easy-composer__section-heading { padding: 14px 13px 8px; }
+  .easy-composer__staff-wrap { gap: 5px; padding: 5px 5px 12px; }
+  .easy-composer__controls { grid-template-columns: 1fr; gap: 9px; padding: 0 11px 12px; }
+  .easy-composer__control-panel { padding: 12px; }
+  .easy-composer__choice { min-width: 0; flex: 1; }
+  .easy-composer__duration-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .easy-composer__meter-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .easy-composer__meter-choice { min-width: 0; }
+  .easy-composer__action-row { margin-top: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .easy-composer__note, .easy-composer__choice, .easy-composer__action { transition: none; }
+}

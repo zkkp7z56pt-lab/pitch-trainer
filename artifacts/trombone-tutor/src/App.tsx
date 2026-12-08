@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { Link, Redirect, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { Activity, ArrowRight, AudioLines, BookOpen, Check, ChevronDown, CircleHelp, Disc3, FolderOpen, Home, Library, ListMusic, Mic, MicOff, Minus, Music2, Play, Plus, RotateCcw, Settings as SettingsIcon, Share2, Square, Target, Trash2, Volume2, X } from 'lucide-react';
 import ComposerMode from '@/components/composer-mode';
+import EasyComposerMode from '@/components/easy-composer-mode';
 import EchoMode from '@/components/echo-mode';
 import MiniMissions from '@/components/mini-missions';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -118,10 +119,12 @@ function App() {
  },[xp,studentLevel,studentRank,notify,t]);
   const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
    const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
+    const easyComposer=<EasyComposerMode referenceA4={settings.referenceA4} instrument={instrument} t={t} notify={notify}/>;
    const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t}/>;
   const modeOptions=[
    {id:'pitch',path:'/pitch',label:t('pitchTrainer'),icon:AudioLines,active:location==='/'||location==='/pitch',testId:'link-mode-pitch'},
    {id:'composer',path:'/composer',label:t('composer'),icon:ListMusic,active:location==='/composer',testId:'link-mode-composer'},
+    {id:'easy-composer',path:'/easy-composer',label:t('easyComposerMode'),icon:Disc3,active:location==='/easy-composer',testId:'link-mode-easy-composer'},
    {id:'echo',path:'/echo',label:t('echoMode'),icon:Volume2,active:location==='/echo',testId:'link-mode-echo'},
    {id:'missions',path:'/missions',label:t('miniMissions'),icon:Target,active:location==='/missions',testId:'link-mode-missions'},
   ];
@@ -155,6 +158,7 @@ function App() {
    </header>
    <Switch>
      <Route path="/composer">{composer}</Route>
+      <Route path="/easy-composer">{easyComposer}</Route>
       <Route path="/echo">{echo}</Route>
       <Route path="/missions"><MiniMissions language={language} t={t}/></Route>
      <Route path="/rhythm"><Redirect to="/"/></Route>

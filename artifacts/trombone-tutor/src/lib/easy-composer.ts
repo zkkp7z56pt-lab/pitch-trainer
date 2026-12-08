@@ -1,0 +1,87 @@
+import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from './instrument-pitch.ts';
+
+export type EasyComposerDuration='eighth'|'quarter'|'half';
+export type EasyComposerMeter=2|3|4;
+export type EasyComposerEvent={pitch:number;duration:EasyComposerDuration};
+export type ComposerClef='bass'|'treble';
+export type EasyComposerPlacement={event:EasyComposerEvent;index:number;startBeat:number};
+
+const NATURAL_SEMITONES=[0,2,4,5,7,9,11];
+
+export function easyComposerDurationBeats(duration:EasyComposerDuration) {
+  return duration==='half'?2:duration==='eighth'?.5:1;
+}
+
+export function easyComposerStaffPitches(clef:ComposerClef) {
+  const bottomMidi=clef==='bass'?43:64;
+  const octave=Math.floor(bottomMidi/12)-1;
+  const pitchClass=((bottomMidi%12)+12)%12;
+  const noteIndex=NATURAL_SEMITONES.indexOf(pitchClass);
+  const bottomStep=octave*7+noteIndex;
+  return Array.from({length:9},(_,offset)=>{
+    const step=bottomStep+offset;
+    const stepOctave=Math.floor(step/7);
+    const stepNote=((step%7)+7)%7;
+    return (stepOctave+1)*12+NATURAL_SEMITONES[stepNote];
+  });
+}
+
+export function easyComposerTimeline(events:EasyComposerEvent[],meter:EasyComposerMeter) {
+  let cursor=0;
+  const placements:EasyComposerPlacement[]=[];
+  events.forEach((event,index)=>{
+    const duration=easyComposerDurationBeats(event.duration);
+    const beatInBar=cursor%meter;
+    if(beatInBar>0&&beatInBar+duration>meter)cursor+=meter-beatInBar;
+    placements.push({event,index,startBeat:cursor});
+    cursor+=duration;
+  });
+  return {placements,totalBeats:cursor};
+}
+
+export function easyComposerTotalBeats(events:EasyComposerEvent[],meter?:EasyComposerMeter) {
+  return meter===undefined
+    ? events.reduce((total,event)=>total+easyComposerDurationBeats(event.duration),0)
+    : easyComposerTimeline(events,meter).totalBeats;
+}
+
+export function canAddEasyComposerEvent(events:EasyComposerEvent[],duration:EasyComposerDuration,meter:EasyComposerMeter,maxBars=8) {
+  return easyComposerTimeline([...events,{pitch:0,duration}],meter).totalBeats<=meter*maxBars;
+}
+
+export function createEasyComposerWav(events:EasyComposerEvent[],tempo:number,referenceA4:number,instrument:InstrumentMode,meter:EasyComposerMeter=4) {
+  const sampleRate=22050;
+  const beatFrames=sampleRate*60/tempo;
+  const {placements,totalBeats}=easyComposerTimeline(events,meter);
+  const totalFrames=Math.max(
+    Math.round(beatFrames*totalBeats),
+    ...placements.map(({event,startBeat})=>Math.round(beatFrames*startBeat)+Math.round(beatFrames*easyComposerDurationBeats(event.duration))),
+  );
+  const buffer=new ArrayBuffer(44+totalFrames*2);
+  const view=new DataView(buffer);
+  const samples=new Float32Array(totalFrames);
+  const writeText=(offset:number,text:string)=>{for(let index=0;index<text.length;index++)view.setUint8(offset+index,text.charCodeAt(index))};
+  writeText(0,'RIFF');view.setUint32(4,36+totalFrames*2,true);writeText(8,'WAVE');writeText(12,'fmt ');
+  view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
+  view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
+  writeText(36,'data');view.setUint32(40,totalFrames*2,true);
+  placements.forEach(({event,startBeat})=>{
+    const frameOffset=Math.round(beatFrames*startBeat);
+    const eventFrames=Math.round(beatFrames*easyComposerDurationBeats(event.duration));
+    const frequency=frequencyForMidi(toSoundingMidi(event.pitch,instrument),referenceA4);
+    const soundingFrames=Math.floor(eventFrames*.9);
+    const releaseFrames=Math.max(1,Math.round(sampleRate*.11));
+    const attackFrames=Math.max(1,Math.round(sampleRate*.014));
+    for(let frame=0;frame<soundingFrames;frame++){
+      const phase=2*Math.PI*frequency*frame/sampleRate;
+      const attack=Math.min(1,frame/attackFrames);
+      const release=Math.min(1,(soundingFrames-frame)/releaseFrames);
+      const tone=(Math.sin(phase)+.32*Math.sin(phase*2)+.14*Math.sin(phase*3)+.06*Math.sin(phase*4))/1.52;
+      samples[frameOffset+frame]+=Math.tanh(tone*Math.min(attack,release)*2);
+    }
+  });
+  for(let frame=0;frame<totalFrames;frame++){
+    view.setInt16(44+frame*2,Math.round(Math.max(-1,Math.min(1,samples[frame]))*32767),true);
+  }
+  return new Blob([buffer],{type:'audio/wav'});
+}
