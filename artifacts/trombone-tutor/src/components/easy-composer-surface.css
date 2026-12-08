@@ -168,6 +168,10 @@
   fill: #54766a;
   font: 900 11px "Nunito", sans-serif;
 }
+.easy-composer__accidental {
+  fill: #3b695b;
+  font: 700 18px "Noto Music", "Segoe UI Symbol", serif;
+}
 .easy-composer__note.selected .easy-composer__note-head {
   stroke: #d26e4d;
   stroke-width: 3.5;
@@ -231,7 +235,8 @@
 }
 
 .easy-composer__duration-row,
-.easy-composer__meter-row {
+.easy-composer__meter-row,
+.easy-composer__pitch-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -263,6 +268,7 @@
   background: #34795f;
 }
 .easy-composer__choice:focus-visible,
+.easy-composer__pitch-choice:focus-visible,
 .easy-composer__action:focus-visible,
 .easy-composer__range:focus-visible {
   outline: 3px solid rgba(215, 168, 61, .65);
@@ -276,6 +282,52 @@
   line-height: 1;
 }
 .easy-composer__meter-choice { min-width: 58px; font-size: 15px; }
+
+.easy-composer__next-note {
+  margin: -5px 0 10px;
+  color: var(--ec-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.easy-composer__pitch-setting {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.easy-composer__setting-label {
+  color: #59736a;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.easy-composer__pitch-choice {
+  display: inline-flex;
+  min-width: 68px;
+  min-height: 40px;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 9px;
+  border: 1px solid #d7e3d9;
+  border-bottom-width: 3px;
+  border-radius: 12px;
+  color: #557067;
+  background: #fff;
+  font: 900 11px "Nunito", sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .14s ease, background-color .14s ease, border-color .14s ease;
+}
+
+.easy-composer__pitch-choice:hover { transform: translateY(-1px); border-color: #9fc7ae; }
+.easy-composer__pitch-choice:active { transform: translateY(1px); }
+.easy-composer__pitch-choice[aria-pressed="true"] {
+  border-color: #34795f;
+  color: #fff;
+  background: #34795f;
+}
 
 .easy-composer__tempo-head {
   display: flex;
@@ -349,9 +401,11 @@
   .easy-composer__duration-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .easy-composer__meter-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .easy-composer__meter-choice { min-width: 0; }
+  .easy-composer__pitch-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .easy-composer__pitch-choice { min-width: 0; min-height: 43px; padding: 5px 6px; font-size: 10px; }
   .easy-composer__action-row { margin-top: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .easy-composer__note, .easy-composer__choice, .easy-composer__action { transition: none; }
+  .easy-composer__note, .easy-composer__choice, .easy-composer__pitch-choice, .easy-composer__action { transition: none; }
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Translate } from '@/lib/locales';
 import type { InstrumentMode } from '@/lib/instrument-pitch';
 import { MAX_BARS } from '@/lib/composer-bars';
-import { canAddEasyComposerEvent,createEasyComposerWav,easyComposerDurationBeats,easyComposerStaffPitches,easyComposerTimeline,easyComposerTotalBeats,type EasyComposerDuration,type EasyComposerEvent,type EasyComposerMeter } from '@/lib/easy-composer';
+import { canAddEasyComposerEvent,createEasyComposerWav,easyComposerDurationBeats,easyComposerStaffPitches,easyComposerTimeline,easyComposerTotalBeats,type EasyComposerAccidental,type EasyComposerDuration,type EasyComposerEvent,type EasyComposerMeter,type EasyComposerOctaveShift } from '@/lib/easy-composer';
 import { EasyComposerSurface } from '@/components/easy-composer-surface';
 
 export default function EasyComposerMode({referenceA4,instrument,t,notify}:{referenceA4:number;instrument:InstrumentMode;t:Translate;notify:(message:string)=>void}) {
@@ -10,6 +10,8 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
   const [meter,setMeter]=useState<EasyComposerMeter>(4);
   const [tempo,setTempo]=useState(84);
   const [selectedDuration,setSelectedDuration]=useState<EasyComposerDuration>('quarter');
+  const [nextAccidental,setNextAccidental]=useState<EasyComposerAccidental>('natural');
+  const [octaveShift,setOctaveShift]=useState<EasyComposerOctaveShift>(0);
   const [selectedEventIndex,setSelectedEventIndex]=useState<number|null>(null);
   const [activeEventIndex,setActiveEventIndex]=useState<number|null>(null);
   const [playing,setPlaying]=useState(false);
@@ -50,7 +52,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
       notify(t('easyComposerFull'));
       return;
     }
-    const next=[...events,{pitch,duration:selectedDuration}];
+    const next=[...events,{pitch:pitch+octaveShift*12,duration:selectedDuration,accidental:nextAccidental}];
     setEvents(next);
     setSelectedEventIndex(next.length-1);
   };
@@ -134,6 +136,8 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
     meter={meter}
     tempo={tempo}
     selectedDuration={selectedDuration}
+    nextAccidental={nextAccidental}
+    octaveShift={octaveShift}
     selectedEventIndex={selectedEventIndex}
     activeEventIndex={activeEventIndex}
     playing={playing}
@@ -141,6 +145,8 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
     onAddPitch={addPitch}
     onSelectEvent={setSelectedEventIndex}
     onSelectDuration={selectDuration}
+    onAccidentalChange={setNextAccidental}
+    onOctaveShiftChange={setOctaveShift}
     onMeterChange={selectMeter}
     onTempoChange={changeTempo}
     onPlay={togglePlayback}

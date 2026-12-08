@@ -2,7 +2,9 @@ import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from './instrument-
 
 export type EasyComposerDuration='eighth'|'quarter'|'half';
 export type EasyComposerMeter=2|3|4;
-export type EasyComposerEvent={pitch:number;duration:EasyComposerDuration};
+export type EasyComposerAccidental='natural'|'sharp'|'flat';
+export type EasyComposerOctaveShift=-1|0|1;
+export type EasyComposerEvent={pitch:number;duration:EasyComposerDuration;accidental?:EasyComposerAccidental};
 export type ComposerClef='bass'|'treble';
 export type EasyComposerPlacement={event:EasyComposerEvent;index:number;startBeat:number};
 
@@ -24,6 +26,23 @@ export function easyComposerStaffPitches(clef:ComposerClef) {
     const stepNote=((step%7)+7)%7;
     return (stepOctave+1)*12+NATURAL_SEMITONES[stepNote];
   });
+}
+
+function absoluteDiatonicStep(pitch:number) {
+  const octave=Math.floor(pitch/12)-1;
+  const pitchClass=((pitch%12)+12)%12;
+  const noteIndex=NATURAL_SEMITONES.indexOf(pitchClass);
+  if(noteIndex<0)throw new Error(`Expected a natural MIDI pitch, received ${pitch}.`);
+  return octave*7+noteIndex;
+}
+
+export function easyComposerStaffStep(pitch:number,clef:ComposerClef) {
+  const bottomMidi=clef==='bass'?43:64;
+  return absoluteDiatonicStep(pitch)-absoluteDiatonicStep(bottomMidi);
+}
+
+export function easyComposerAccidentalSemitones(accidental:EasyComposerAccidental='natural') {
+  return accidental==='sharp'?1:accidental==='flat'?-1:0;
 }
 
 export function easyComposerTimeline(events:EasyComposerEvent[],meter:EasyComposerMeter) {
@@ -68,7 +87,8 @@ export function createEasyComposerWav(events:EasyComposerEvent[],tempo:number,re
   placements.forEach(({event,startBeat})=>{
     const frameOffset=Math.round(beatFrames*startBeat);
     const eventFrames=Math.round(beatFrames*easyComposerDurationBeats(event.duration));
-    const frequency=frequencyForMidi(toSoundingMidi(event.pitch,instrument),referenceA4);
+    const alteredPitch=event.pitch+easyComposerAccidentalSemitones(event.accidental);
+    const frequency=frequencyForMidi(toSoundingMidi(alteredPitch,instrument),referenceA4);
     const soundingFrames=Math.floor(eventFrames*.9);
     const releaseFrames=Math.max(1,Math.round(sampleRate*.11));
     const attackFrames=Math.max(1,Math.round(sampleRate*.014));

@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
-import {canAddEasyComposerEvent,createEasyComposerWav,easyComposerDurationBeats,easyComposerStaffPitches,easyComposerTimeline,type EasyComposerEvent} from './easy-composer.ts';
+import {canAddEasyComposerEvent,createEasyComposerWav,easyComposerAccidentalSemitones,easyComposerDurationBeats,easyComposerStaffPitches,easyComposerStaffStep,easyComposerTimeline,type EasyComposerEvent} from './easy-composer.ts';
 
 test('staff pitch options follow natural note steps from the correct clef line',()=>{
   const bass=easyComposerStaffPitches('bass');
@@ -18,6 +18,17 @@ test('rhythm choices map to eighth, quarter, and half-note beats',()=>{
   assert.equal(easyComposerDurationBeats('eighth'),0.5);
   assert.equal(easyComposerDurationBeats('quarter'),1);
   assert.equal(easyComposerDurationBeats('half'),2);
+});
+
+test('accidental and octave adjustments preserve staff spelling and pitch register',()=>{
+  assert.equal(easyComposerAccidentalSemitones('natural'),0);
+  assert.equal(easyComposerAccidentalSemitones('sharp'),1);
+  assert.equal(easyComposerAccidentalSemitones('flat'),-1);
+  assert.equal(easyComposerStaffStep(43,'bass'),0);
+  assert.equal(easyComposerStaffStep(55,'bass'),7);
+  assert.equal(easyComposerStaffStep(31,'bass'),-7);
+  assert.equal(easyComposerStaffStep(64,'treble'),0);
+  assert.equal(easyComposerStaffStep(76,'treble'),7);
 });
 
 test('melody length respects the selected meter and eight-bar limit',()=>{
@@ -47,4 +58,22 @@ test('easy playback audio follows note lengths without a click-count-in',()=>{
   ],120,440,'voice');
   assert.equal(blob.type,'audio/wav');
   assert.equal(blob.size,44+(38_588*2));
+});
+
+test('sharp and flat choices change the playback pitch',async()=>{
+  const natural=createEasyComposerWav([{pitch:60,duration:'quarter',accidental:'natural'}],120,440,'voice');
+  const sharp=createEasyComposerWav([{pitch:60,duration:'quarter',accidental:'sharp'}],120,440,'voice');
+  const flat=createEasyComposerWav([{pitch:60,duration:'quarter',accidental:'flat'}],120,440,'voice');
+  const [naturalBytes,sharpBytes,flatBytes]=await Promise.all([natural,sharp,flat].map(async(blob)=>new Uint8Array(await blob.arrayBuffer())));
+  assert.notDeepEqual(naturalBytes.slice(44),sharpBytes.slice(44));
+  assert.notDeepEqual(naturalBytes.slice(44),flatBytes.slice(44));
+});
+
+test('octave changes alter playback and move the note by one staff octave',async()=>{
+  assert.equal(easyComposerStaffStep(43,'bass'),0);
+  assert.equal(easyComposerStaffStep(55,'bass'),7);
+  const lower=createEasyComposerWav([{pitch:43,duration:'quarter'}],120,440,'voice');
+  const higher=createEasyComposerWav([{pitch:55,duration:'quarter'}],120,440,'voice');
+  const [lowerBytes,higherBytes]=await Promise.all([lower,higher].map(async(blob)=>new Uint8Array(await blob.arrayBuffer())));
+  assert.notDeepEqual(lowerBytes.slice(44),higherBytes.slice(44));
 });
