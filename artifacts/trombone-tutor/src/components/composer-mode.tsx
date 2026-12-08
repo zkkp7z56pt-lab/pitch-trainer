@@ -159,7 +159,7 @@ function createMelodyWav(song:(ComposerEvent|null)[],tempo:number,referenceA4:nu
   view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
   writeText(36,'data');view.setUint32(40,totalFrames*2,true);
   const songBeats=durations.reduce((sum,beats)=>sum+beats,0);
-  const barCount=Math.round(songBeats/timeSignature);
+  const barCount=Math.max(1,Math.ceil(songBeats/timeSignature));
   for(const tick of audibleMetronomeTimeline(barCount,timeSignature,metronomeEnabled)){
     const clickOffset=tick.offsetBeats*beatFrames;
     const clickFrames=Math.min(Math.round(sampleRate*.055),beatFrames);
@@ -415,8 +415,12 @@ export default function ComposerMode({
       return;
     }
     const session=++playSessionRef.current;
-    const steps=playbackSteps(song,activeTimeSignature);
-    const beatTimeline=metronomeTimeline(song.length/SLOTS_PER_BAR,activeTimeSignature);
+    const simpleEvents=song.slice(0,4).flatMap((item,index)=>item?[{item,index}]:[]);
+    const simpleBarCount=Math.max(1,Math.ceil(usedBeats(simpleEvents.map(({item})=>item))/activeTimeSignature));
+    const steps=simpleMode
+      ? simpleEvents.map(({item,index})=>({item,index}))
+      : playbackSteps(song,activeTimeSignature);
+    const beatTimeline=metronomeTimeline(simpleMode?simpleBarCount:song.length/SLOTS_PER_BAR,activeTimeSignature);
     const millisecondsPerBeat=60000/activeTempo;
     let index=0;
     const playNext=()=>{
@@ -442,7 +446,9 @@ export default function ComposerMode({
       audio.onended=()=>{
         if(session!==playSessionRef.current)return;
         const soundingNotes=song.filter(item=>item&&!item.rest&&item.pitch!==null).length;
-        const soundingBars=new Set(song.flatMap((item,index)=>item&&!item.rest&&item.pitch!==null?[Math.floor(index/SLOTS_PER_BAR)]:[])).size;
+        const soundingBars=simpleMode
+          ? Math.max(1,Math.ceil(usedBeats(song.slice(0,4))/activeTimeSignature))
+          : new Set(song.flatMap((item,index)=>item&&!item.rest&&item.pitch!==null?[Math.floor(index/SLOTS_PER_BAR)]:[])).size;
         recordReward({kind:'melody',notes:soundingNotes,bars:soundingBars});
         if(timerRef.current!==undefined)window.clearTimeout(timerRef.current);
         timerRef.current=undefined;
@@ -538,7 +544,7 @@ export default function ComposerMode({
     const saved:SavedMelody={
       id:crypto.randomUUID(),
       name,
-      song:[...song],
+      song:simpleMode?packBars(song.slice(0,4).filter((item):item is ComposerEvent=>item!==null),4):[...song],
       tempo:activeTempo,
       timeSignature:activeTimeSignature,
       instrument,
@@ -557,7 +563,7 @@ export default function ComposerMode({
     if(simpleMode&&(
       savedEvents.length>4||
       saved.timeSignature!==4||
-      savedEvents.some(item=>item.rest||item.pitch===null||item.duration!=='quarter'||item.accidental!=='natural')
+      savedEvents.some(item=>item.rest||item.pitch===null)
     )){
       notify(t('simpleLoadInFullComposer'));
       return;
@@ -587,6 +593,41 @@ export default function ComposerMode({
     if(index<0){notify(t('simpleSongFull'));return;}
     stop();
     setSong(current=>current.map((item,slot)=>slot===index?addPaletteEvent(pitch):item));
+    setSelectedSlot(null);
+  };
+  const updateSimpleSelected=(change:Partial<ComposerEvent>)=>{
+    if(selectedSlot===null||!song[selectedSlot])return;
+    stop();
+    setSong(current=>current.map((item,index)=>index===selectedSlot&&item?{...item,...change}:item));
+  };
+  const selectSimpleNote=(index:number)=>{
+    if(song[index])setSelectedSlot(current=>current===index?null:index);
+  };
+  const changeSimpleDuration=(duration:Duration)=>{
+    if(selectedSlot===null||!song[selectedSlot])return;
+    updateSimpleSelected({duration});
+  };
+  const changeSimpleOctave=(direction:-1|1)=>{
+    if(selectedSlot===null)return;
+    const item=song[selectedSlot];
+    if(!item||item.rest||item.pitch===null)return;
+    const minOctave=instrument==='trombone'?2:3;
+    const maxOctave=instrument==='trombone'?5:6;
+    const currentOctave=Math.floor(item.pitch/12)-1;
+    const nextOctave=currentOctave+direction;
+    if(nextOctave<minOctave||nextOctave>maxOctave)return;
+    updateSimpleSelected({pitch:item.pitch+direction*12});
+  };
+  const changeSimpleAccidental=(accidental:Accidental)=>{
+    updateSimpleSelected({accidental});
+  };
+  const changeSimplePitch=(pitch:number)=>{
+    if(selectedSlot===null)return;
+    const current=song[selectedSlot];
+    if(!current||current.rest||current.pitch===null)return;
+    const currentOctave=Math.floor(current.pitch/12)-1;
+    const choiceOctave=Math.floor(pitch/12)-1;
+    updateSimpleSelected({pitch:pitch+(currentOctave-choiceOctave)*12});
   };
   const undoSimpleNote=()=>{
     const index=song.slice(0,4).map((item,slot)=>item?slot:-1).filter(slot=>slot>=0).at(-1);
@@ -599,15 +640,33 @@ export default function ComposerMode({
   if(simpleMode){
     return <SimpleComposerView
       t={t}
-      beats={song.slice(0,4).map((item,index)=>({
-        label:item&&!item.rest&&item.pitch!==null?noteName(item.pitch):null,
-        color:item?.pitch===null?0:NOTE_COLOR_BY_PC[((item?.pitch??0)%12+12)%12]??0,
-        playing:playingSlot===index,
-      }))}
+      beats={song.slice(0,4).map((item,index)=>{
+        const pitch=item&&!item.rest&&item.pitch!==null?item.pitch:null;
+        const octave=pitch===null?null:Math.floor(pitch/12)-1;
+        const minOctave=instrument==='trombone'?2:3;
+        const maxOctave=instrument==='trombone'?5:6;
+        return {
+          label:pitch===null?null:`${noteName(pitch)}${item?.accidental==='sharp'?'♯':item?.accidental==='flat'?'♭':''}`,
+          color:pitch===null?0:NOTE_COLOR_BY_PC[((pitch%12)+12)%12]??0,
+          playing:playingSlot===index,
+          selected:selectedSlot===index,
+          pitch,
+          duration:item?.duration??null,
+          accidental:item?.accidental??'natural',
+          octave,
+          canLower:octave!==null&&octave>minOctave,
+          canHigher:octave!==null&&octave<maxOctave,
+        };
+      })}
       choices={notes.slice(0,4).map(({pitch,name,color})=>({pitch,label:name,color}))}
       playing={playing}
       canSave={song.some(item=>item&&!item.rest&&item.pitch!==null)}
+      onSelectBeat={selectSimpleNote}
       onChooseNote={addSimpleNote}
+      onChangePitch={changeSimplePitch}
+      onChangeDuration={changeSimpleDuration}
+      onChangeOctave={changeSimpleOctave}
+      onChangeAccidental={changeSimpleAccidental}
       onUndo={undoSimpleNote}
       onPlay={play}
       onSave={saveSimpleMelody}

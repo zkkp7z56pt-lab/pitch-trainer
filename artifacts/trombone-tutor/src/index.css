@@ -391,17 +391,33 @@
 .simple-composer-count-dots span { width: 9px; height: 9px; border: 1.5px solid #cbbda4; border-radius: 50%; background: #fffaf0; }
 .simple-composer-count-dots span.filled { border-color: #67896e; background: #67896e; }
 .simple-composer-beats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; padding: 0; margin: 0; list-style: none; }
-.simple-composer-beat { min-width: 0; min-height: 118px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 2px dashed #d9cdb6; border-radius: 19px; background: #f8f1e3; color: #8d816d; transition: transform .18s, border-color .18s, background .18s; }
+.simple-composer-beats li { min-width: 0; }
+.simple-composer-beat { width:100%; min-width: 0; min-height: 118px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding:22px 5px 10px; border: 2px dashed #d9cdb6; border-radius: 19px; background: #f8f1e3; color: #8d816d; font:inherit; text-align:center; transition: transform .18s, border-color .18s, background .18s; }
+.simple-composer-beat:disabled { cursor:default; opacity:1; }
 .simple-composer-beat-number { position: absolute; left: 11px; top: 9px; color: #a39378; font: 500 10px var(--app-font-mono); }
 .simple-composer-beat-empty { max-width: 92%; text-align: center; font-size: 12px; font-weight: 700; line-height: 1.25; }
 .simple-composer-beat.has-note { border-style: solid; border-color: color-mix(in srgb, var(--beat-note-color) 58%, white); background: color-mix(in srgb, var(--beat-note-color) 12%, #fffaf0); color: #514a3e; }
 .simple-composer-beat-note { width: 51px; height: 51px; display: grid; place-items: center; border-radius: 50%; background: var(--beat-note-color); color: #fffdf6; font: 800 20px var(--app-font-sans); box-shadow: 0 4px 0 color-mix(in srgb, var(--beat-note-color) 72%, #4e4135); }
+.simple-composer-beat-meta { max-width:100%; color:#6d6251; font-size:10px; font-weight:800; line-height:1.2; }
 .simple-composer-beat.is-playing { transform: translateY(-5px); outline: 4px solid #e6c96f; outline-offset: 2px; }
+.simple-composer-beat.is-selected { outline:4px solid #547761; outline-offset:3px; }
 .simple-composer-beat.is-playing .simple-composer-beat-note { animation: simple-note-bounce .42s ease-in-out infinite alternate; }
 .simple-composer-play-status { min-height: 20px; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 18px 0 0; color: #8a806e; font: 700 11px var(--app-font-mono); letter-spacing: .3px; }
 .simple-composer-status-dot { width: 8px; height: 8px; border-radius: 50%; background: #b7aa90; }
 .simple-composer-play-status.is-playing .simple-composer-status-dot { background: #67896e; box-shadow: 0 0 0 4px #dce8dc; }
 .simple-composer-pick { padding: 22px clamp(20px,5vw,42px) 30px; border-top: 1px solid #eee4d2; background: #fffdf8; }
+.simple-composer-options { display:grid; gap:16px; padding:22px clamp(20px,5vw,42px) 26px; border-top:1px solid #eee4d2; background:#f8f3e8; }
+.simple-composer-options-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.simple-composer-options-head h2 { margin:0; color:#3f5146; font:700 20px/1.2 var(--app-font-sans); }
+.simple-composer-options-head button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:42px; padding:7px 12px; border:1px solid #d4c6ad; border-radius:12px; background:#fffaf0; color:#4f604f; font-size:12px; font-weight:800; }
+.simple-composer-option-group { display:grid; gap:8px; }
+.simple-composer-option-group > strong { color:#78694f; font:700 11px var(--app-font-mono); letter-spacing:.4px; text-transform:uppercase; }
+.simple-composer-option-buttons { display:flex; flex-wrap:wrap; gap:8px; }
+.simple-composer-option-buttons button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-width:74px; min-height:44px; padding:7px 11px; border:1px solid #ded3c1; border-radius:12px; background:#fffdf8; color:#554d40; font-size:12px; font-weight:800; transition:transform .16s,background .16s,border-color .16s; }
+.simple-composer-option-buttons button.active { border-color:#547761; background:#547761; color:#fffaf0; }
+.simple-composer-option-buttons button:disabled { opacity:.45; cursor:not-allowed; }
+.simple-composer-option-buttons button:hover:not(:disabled) { transform:translateY(-2px); }
+.simple-composer-pitch-options button { min-width:52px; min-height:48px; font-size:15px; }
 .simple-composer-pick .simple-composer-section-head { justify-content: flex-start; margin-bottom: 16px; }
 .simple-composer-step-label { margin: 0 0 4px; color: #b0893d; font: 700 10px var(--app-font-mono); letter-spacing: 1px; text-transform: uppercase; }
 .simple-composer-choice-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(74px,1fr)); gap: 9px; }
@@ -436,6 +452,11 @@
   .simple-composer-choice-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
   .simple-composer-choice { min-height: 89px; }
   .simple-composer-choice-disc { width: 41px; height: 41px; font-size: 15px; }
+  .simple-composer-options { gap:13px; padding:18px 16px 22px; }
+  .simple-composer-options-head h2 { font-size:18px; }
+  .simple-composer-option-buttons { gap:6px; }
+  .simple-composer-option-buttons button { flex:1; min-width:62px; min-height:46px; padding:7px 8px; font-size:11px; }
+  .simple-composer-pitch-options button { flex:0 1 56px; font-size:14px; }
   .simple-composer-actions { gap: 7px; }
   .simple-composer-action { min-height: 58px; flex-direction: column; gap: 4px; font-size: 12px; }
 }

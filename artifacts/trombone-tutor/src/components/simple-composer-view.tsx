@@ -1,11 +1,21 @@
-import { Music2, Play, RotateCcw, Save, Square, Sparkles } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Music2, Play, RotateCcw, Save, Square, Sparkles } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { Translate } from '@/lib/locales';
+
+type SimpleDuration = 'eighth'|'quarter'|'half';
+type SimpleAccidental = 'natural'|'sharp'|'flat';
 
 type SimpleComposerBeat = {
   label: string | null;
   color: number;
   playing: boolean;
+  selected: boolean;
+  pitch: number|null;
+  duration: SimpleDuration|null;
+  accidental: SimpleAccidental;
+  octave: number|null;
+  canLower: boolean;
+  canHigher: boolean;
 };
 
 type SimpleComposerChoice = {
@@ -20,7 +30,12 @@ type SimpleComposerViewProps = {
   choices: SimpleComposerChoice[];
   playing: boolean;
   canSave: boolean;
+  onSelectBeat: (index: number) => void;
   onChooseNote: (pitch: number) => void;
+  onChangePitch: (pitch: number) => void;
+  onChangeDuration: (duration: SimpleDuration) => void;
+  onChangeOctave: (direction: -1|1) => void;
+  onChangeAccidental: (accidental: SimpleAccidental) => void;
   onUndo: () => void;
   onPlay: () => void;
   onSave: () => void;
@@ -39,7 +54,12 @@ export default function SimpleComposerView({
   choices,
   playing,
   canSave,
+  onSelectBeat,
   onChooseNote,
+  onChangePitch,
+  onChangeDuration,
+  onChangeOctave,
+  onChangeAccidental,
   onUndo,
   onPlay,
   onSave,
@@ -48,6 +68,13 @@ export default function SimpleComposerView({
   const filledCount = beats.filter(beat => beat.label !== null).length;
   const hasNotes = filledCount > 0;
   const isFull = filledCount >= beats.length;
+  const selectedIndex = beats.findIndex(beat => beat.selected && beat.label !== null);
+  const selectedBeat = selectedIndex < 0 ? null : beats[selectedIndex];
+  const durationOptions:SimpleDuration[] = ['eighth','quarter','half'];
+  const accidentalOptions:SimpleAccidental[] = ['natural','sharp','flat'];
+  const durationText=(duration:SimpleDuration)=>t(duration==='eighth'?'simpleShort':duration==='quarter'?'simpleRegular':'simpleLong');
+  const durationSymbol:Record<SimpleDuration,string>={eighth:'♪',quarter:'♩',half:'𝅗𝅥'};
+  const accidentalSymbol:Record<SimpleAccidental,string>={natural:'♮',sharp:'♯',flat:'♭'};
 
   return (
     <div className="simple-composer page-wrap" data-testid="simple-composer-view">
@@ -82,21 +109,66 @@ export default function SimpleComposerView({
 
           <ol className="simple-composer-beats" aria-label={t('simpleYourTune')}>
             {beats.map((beat, index) => (
-              <li
-                key={index}
-                className={`simple-composer-beat${beat.playing ? ' is-playing' : ''}${beat.label !== null ? ' has-note' : ''}`}
-                style={beat.label !== null ? { '--beat-note-color': noteColor(beat.color) } as CSSProperties : undefined}
-                aria-current={beat.playing ? 'step' : undefined}
-                data-testid={`simple-composer-beat-${index + 1}`}
-              >
-                <span className="simple-composer-beat-number">{index + 1}</span>
-                {beat.label !== null
-                  ? <span className="simple-composer-beat-note">{beat.label}</span>
-                  : <span className="simple-composer-beat-empty">{t('simpleEmptyBeat')}</span>}
+              <li key={index}>
+                <button
+                  type="button"
+                  className={`simple-composer-beat${beat.playing ? ' is-playing' : ''}${beat.label !== null ? ' has-note' : ''}${beat.selected ? ' is-selected' : ''}`}
+                  style={beat.label !== null ? { '--beat-note-color': noteColor(beat.color) } as CSSProperties : undefined}
+                  aria-current={beat.playing ? 'step' : undefined}
+                  aria-pressed={beat.selected}
+                  aria-label={beat.label!==null?t('simpleEditNote',{note:beat.label}):t('simpleEmptyBeat')}
+                  disabled={beat.label===null||playing}
+                  onClick={()=>onSelectBeat(index)}
+                  data-testid={`button-simple-composer-beat-${index + 1}`}
+                >
+                  <span className="simple-composer-beat-number">{index + 1}</span>
+                  {beat.label !== null
+                    ? <>
+                      <span className="simple-composer-beat-note">{beat.label}</span>
+                      <span className="simple-composer-beat-meta">{beat.duration&&`${durationSymbol[beat.duration]} ${durationText(beat.duration)}`} · {t('simpleOctaveNumber',{number:beat.octave??''})}</span>
+                    </>
+                    : <span className="simple-composer-beat-empty">{t('simpleEmptyBeat')}</span>}
+                </button>
               </li>
             ))}
           </ol>
         </section>
+
+        {selectedBeat&&<section className="simple-composer-options" aria-labelledby="simple-composer-options-title" data-testid="panel-simple-composer-options">
+          <div className="simple-composer-options-head">
+            <h2 id="simple-composer-options-title">{t('simpleEditNote',{note:selectedBeat.label??''})}</h2>
+            <button type="button" onClick={()=>onSelectBeat(selectedIndex)} aria-label={t('simpleDone')} data-testid="button-simple-composer-done"><Check size={18}/>{t('simpleDone')}</button>
+          </div>
+          <div className="simple-composer-option-group">
+            <strong>{t('simpleChangePitch')}</strong>
+            <div className="simple-composer-option-buttons simple-composer-pitch-options">
+              {choices.map(choice=><button key={`edit-${choice.pitch}`} type="button" className={selectedBeat.pitch!==null&&selectedBeat.pitch%12===choice.pitch%12?'active':''} aria-pressed={selectedBeat.pitch!==null&&selectedBeat.pitch%12===choice.pitch%12} disabled={playing} onClick={()=>onChangePitch(choice.pitch)} data-testid={`button-simple-composer-edit-pitch-${choice.pitch}`}>{choice.label}</button>)}
+            </div>
+          </div>
+          <div className="simple-composer-option-group">
+            <strong>{t('simpleRhythm')}</strong>
+            <div className="simple-composer-option-buttons">
+              {durationOptions.map(duration=><button key={duration} type="button" className={selectedBeat.duration===duration?'active':''} aria-pressed={selectedBeat.duration===duration} disabled={playing} onClick={()=>onChangeDuration(duration)} data-testid={`button-simple-composer-rhythm-${duration}`}>
+                <span aria-hidden="true">{durationSymbol[duration]}</span>{durationText(duration)}
+              </button>)}
+            </div>
+          </div>
+          <div className="simple-composer-option-group">
+            <strong>{t('simpleOctave')} · {t('simpleOctaveNumber',{number:selectedBeat.octave??''})}</strong>
+            <div className="simple-composer-option-buttons">
+              <button type="button" disabled={playing||!selectedBeat.canLower} onClick={()=>onChangeOctave(-1)} data-testid="button-simple-composer-octave-lower"><ArrowDown size={17}/>{t('simpleLower')}</button>
+              <button type="button" disabled={playing||!selectedBeat.canHigher} onClick={()=>onChangeOctave(1)} data-testid="button-simple-composer-octave-higher"><ArrowUp size={17}/>{t('simpleHigher')}</button>
+            </div>
+          </div>
+          <div className="simple-composer-option-group">
+            <strong>{t('simplePitchSign')}</strong>
+            <div className="simple-composer-option-buttons">
+              {accidentalOptions.map(accidental=><button key={accidental} type="button" className={selectedBeat.accidental===accidental?'active':''} aria-pressed={selectedBeat.accidental===accidental} disabled={playing} onClick={()=>onChangeAccidental(accidental)} data-testid={`button-simple-composer-sign-${accidental}`}>
+                <span aria-hidden="true">{accidentalSymbol[accidental]}</span>{t(accidental==='natural'?'simpleNatural':accidental==='sharp'?'simpleSharp':'simpleFlat')}
+              </button>)}
+            </div>
+          </div>
+        </section>}
 
         <section className="simple-composer-pick" aria-labelledby="simple-composer-pick-title">
           <div className="simple-composer-section-head">
@@ -149,7 +221,7 @@ export default function SimpleComposerView({
             type="button"
             className="simple-composer-action simple-composer-save"
             onClick={onSave}
-            disabled={!canSave}
+            disabled={!canSave||playing}
             data-testid="button-simple-composer-save"
           >
             <Save size={21} aria-hidden="true" />
