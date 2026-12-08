@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
-import {canAddEasyComposerEvent,createEasyComposerWav,easyComposerAccidentalSemitones,easyComposerDurationBeats,easyComposerStaffPitches,easyComposerStaffStep,easyComposerTimeline,type EasyComposerEvent} from './easy-composer.ts';
+import {canAddEasyComposerEvent,createEasyComposerWav,easyComposerAccidentalSemitones,easyComposerDurationBeats,easyComposerMidiOctave,easyComposerNaturalMidi,easyComposerPitchClassIndex,easyComposerStaffPitches,easyComposerStaffStep,easyComposerTimeline,type EasyComposerEvent} from './easy-composer.ts';
 
 test('staff pitch options follow natural note steps from the correct clef line',()=>{
   const bass=easyComposerStaffPitches('bass');
@@ -18,6 +18,13 @@ test('rhythm choices map to eighth, quarter, and half-note beats',()=>{
   assert.equal(easyComposerDurationBeats('eighth'),0.5);
   assert.equal(easyComposerDurationBeats('quarter'),1);
   assert.equal(easyComposerDurationBeats('half'),2);
+});
+
+test('pitch buttons map note names and octaves to natural MIDI pitches',()=>{
+  assert.equal(easyComposerNaturalMidi(0,4),60);
+  assert.equal(easyComposerNaturalMidi(4,3),55);
+  assert.equal(easyComposerPitchClassIndex(55),4);
+  assert.equal(easyComposerMidiOctave(55),3);
 });
 
 test('accidental and octave adjustments preserve staff spelling and pitch register',()=>{

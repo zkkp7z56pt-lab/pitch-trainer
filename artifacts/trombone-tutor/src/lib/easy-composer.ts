@@ -28,12 +28,25 @@ export function easyComposerStaffPitches(clef:ComposerClef) {
   });
 }
 
-function absoluteDiatonicStep(pitch:number) {
-  const octave=Math.floor(pitch/12)-1;
+export function easyComposerNaturalMidi(noteIndex:number,octave:number) {
+  if(!Number.isInteger(noteIndex)||noteIndex<0||noteIndex>=NATURAL_SEMITONES.length)throw new RangeError(`Invalid natural note index: ${noteIndex}.`);
+  if(!Number.isInteger(octave)||octave<1||octave>6)throw new RangeError(`Invalid octave: ${octave}.`);
+  return (octave+1)*12+NATURAL_SEMITONES[noteIndex];
+}
+
+export function easyComposerPitchClassIndex(pitch:number) {
   const pitchClass=((pitch%12)+12)%12;
-  const noteIndex=NATURAL_SEMITONES.indexOf(pitchClass);
-  if(noteIndex<0)throw new Error(`Expected a natural MIDI pitch, received ${pitch}.`);
-  return octave*7+noteIndex;
+  const index=NATURAL_SEMITONES.indexOf(pitchClass);
+  if(index<0)throw new Error(`Expected a natural MIDI pitch, received ${pitch}.`);
+  return index;
+}
+
+export function easyComposerMidiOctave(pitch:number) {
+  return Math.floor(pitch/12)-1;
+}
+
+function absoluteDiatonicStep(pitch:number) {
+  return easyComposerMidiOctave(pitch)*7+easyComposerPitchClassIndex(pitch);
 }
 
 export function easyComposerStaffStep(pitch:number,clef:ComposerClef) {
