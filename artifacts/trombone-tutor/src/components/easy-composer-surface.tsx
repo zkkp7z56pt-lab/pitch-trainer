@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Music2, Play, Square, Trash2, RotateCcw, Timer, Music } from "lucide-react";
+import { Music2, Play, Square, Trash2, RotateCcw, Timer, Music, X } from "lucide-react";
 import {
   easyComposerStaffStep,
   easyComposerTimeline,
@@ -27,6 +27,9 @@ type EasyComposerSurfaceProps = {
   selectedEventIndex: number | null;
   activeEventIndex: number | null;
   playbackBeat: number;
+  performanceMode: boolean;
+  feedback: "waiting" | "correct" | "wrong";
+  micIssue: "denied" | "unsupported" | "error" | null;
   isEditing: boolean;
   playing: boolean;
   t: Translate;
@@ -43,6 +46,7 @@ type EasyComposerSurfaceProps = {
   onRemoveSelected: () => void;
   onRemoveLast: () => void;
   onPlay: () => void;
+  onExitPerformance: () => void;
 };
 
 const PITCHES = ["Do", "Re", "Mi", "Fa", "Sol", "La", "Si"];
@@ -73,9 +77,9 @@ type ScorePlacement = { event: EasyComposerEvent; index: number; startBeat: numb
 
 export function EasyComposerSurface({
   events, clef, meter, tempo, instrument, pitchIndex, octaveShift, accidental, duration, selectedEventIndex,
-  activeEventIndex, playbackBeat, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
+  activeEventIndex, playbackBeat, performanceMode, feedback, micIssue, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
   onAccidentalChange, onDurationChange, onMeterChange, onTempoChange, onAddNote,
-  onInstrumentChange, onNewNote, onSelectEvent, onRemoveSelected, onRemoveLast, onPlay,
+  onInstrumentChange, onNewNote, onSelectEvent, onRemoveSelected, onRemoveLast, onPlay, onExitPerformance,
 }: EasyComposerSurfaceProps) {
   const timeline = useMemo(() => easyComposerTimeline(events, meter), [events, meter]);
   const measureCount = Math.max(1, Math.ceil(timeline.totalBeats / meter));
@@ -83,6 +87,8 @@ export function EasyComposerSurface({
     event, index, startBeat,
   }));
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const performanceExitRef = useRef<HTMLButtonElement>(null);
+  const scorePlayRef = useRef<HTMLButtonElement>(null);
   const [scoreViewportWidth, setScoreViewportWidth] = useState(0);
   const previousLengthRef = useRef(events.length);
   const full = events.length > 0 && timeline.totalBeats >= meter * 8;
@@ -122,18 +128,57 @@ export function EasyComposerSurface({
   const instrumentHint = instrument === "trombone" || instrument === "voice"
     ? tr(t, "soundsAsWritten")
     : tr(t, instrument === "trumpet" ? "trumpetSoundsLower" : instrument === "euphonium" ? "euphoniumSoundsLower" : "hornSoundsLower");
+  const feedbackLabel = micIssue === "denied"
+    ? tr(t, "echoPermissionDenied")
+    : micIssue === "unsupported"
+      ? tr(t, "echoUnsupported")
+      : micIssue === "error"
+        ? tr(t, "echoMicError")
+        : tr(t, feedback === "correct" ? "echoInTune" : feedback === "wrong" ? "echoWrongNote" : "echoWaitingSound");
+  const exitPerformance = () => {
+    onExitPerformance();
+    window.requestAnimationFrame(() => scorePlayRef.current?.focus());
+  };
   return (
-    <main className="easy-composer" data-testid="easy-composer-surface">
-      <header className="easy-composer__intro">
+    <main
+      className={`easy-composer${performanceMode ? " easy-composer--performance" : ""}`}
+      data-testid="easy-composer-surface"
+      role={performanceMode ? "dialog" : undefined}
+      aria-modal={performanceMode || undefined}
+      aria-label={performanceMode ? tr(t, "easyComposerTitle") : undefined}
+      onKeyDown={(event) => {
+        if (!performanceMode) return;
+        if (event.key === "Escape") exitPerformance();
+        if (event.key === "Tab") {
+          event.preventDefault();
+          performanceExitRef.current?.focus();
+        }
+      }}
+    >
+      {!performanceMode && <header className="easy-composer__intro">
         <div className="easy-composer__mark" aria-hidden="true"><Music2 size={23} strokeWidth={2.2} /></div>
         <div className="easy-composer__intro-copy">
           <h1 data-testid="easy-composer-title">{tr(t, "easyComposerTitle")}</h1>
           <p data-testid="easy-composer-hint">{tr(t, "easyComposerHint")}</p>
         </div>
-      </header>
+      </header>}
 
-      <section className="easy-composer__card" aria-label={tr(t, "easyComposerTitle")}>
-        <div className="easy-composer__section-heading">
+      <section className={`easy-composer__card${performanceMode ? " easy-composer__card--performance" : ""}`} aria-label={tr(t, "easyComposerTitle")}>
+        {performanceMode ? (
+          <div className="easy-composer__performance-header">
+            <span
+              className={`easy-composer__feedback-dot easy-composer__feedback-dot--${micIssue ? "waiting" : feedback}`}
+              role="status"
+              aria-label={feedbackLabel}
+              title={feedbackLabel}
+              data-testid="easy-composer-performance-feedback"
+            />
+            {micIssue && <span className="easy-composer__mic-issue">{feedbackLabel}</span>}
+            <button ref={performanceExitRef} type="button" className="easy-composer__performance-exit" aria-label={tr(t, "stop")} title={tr(t, "stop")} onClick={exitPerformance} autoFocus>
+              <X size={20} />
+            </button>
+          </div>
+        ) : <div className="easy-composer__section-heading">
           <div>
             <span className="easy-composer__score-kicker">{tr(t, "yourSong")}</span>
             <strong>{tr(t, "easyComposerScoreHint")}</strong>
@@ -151,6 +196,7 @@ export function EasyComposerSurface({
               <small>{instrumentHint}</small>
             </label>
             <button
+              ref={scorePlayRef}
               type="button"
               className="easy-composer__score-play"
               aria-label={tr(t, playing ? "stop" : "playTune")}
@@ -162,17 +208,17 @@ export function EasyComposerSurface({
               {playing ? <Square size={13} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
             </button>
           </div>
-        </div>
+        </div>}
         <div className="easy-composer__scroll-shell">
           <div
             className="easy-composer__staff-wrap"
             data-testid="easy-composer-score-tap-area"
             ref={scrollerRef}
-            tabIndex={0}
+            tabIndex={performanceMode ? -1 : 0}
             role="group"
-            aria-label={tr(t, "easyComposerTapStaff")}
+            aria-label={tr(t, performanceMode ? "easyComposerTitle" : "easyComposerTapStaff")}
             onKeyDown={(keyEvent) => {
-              if (keyEvent.target !== keyEvent.currentTarget) return;
+              if (performanceMode || keyEvent.target !== keyEvent.currentTarget) return;
               if (keyEvent.key === "Enter" || keyEvent.key === " ") {
                 keyEvent.preventDefault();
                 onAddNote();
@@ -185,9 +231,9 @@ export function EasyComposerSurface({
               width={scoreWidth}
               height="210"
               role="group"
-              aria-label={tr(t, "easyComposerScoreHint")}
+              aria-label={tr(t, performanceMode ? "easyComposerTitle" : "easyComposerScoreHint")}
               data-testid="easy-composer-score"
-              onClick={onAddNote}
+              onClick={performanceMode ? undefined : onAddNote}
             >
               <rect x="0" y="-8" width={scoreWidth} height="218" fill="transparent" pointerEvents="all" aria-hidden="true" />
               {[0, 2, 4, 6, 8].map((step) => {
@@ -235,22 +281,22 @@ export function EasyComposerSurface({
                   <g
                     key={index}
                     className={`easy-composer__note${selected ? " selected" : ""}${active ? " playing" : ""}`}
-                    role="button"
-                    tabIndex={0}
+                    role={performanceMode ? undefined : "button"}
+                    tabIndex={performanceMode ? -1 : 0}
                     aria-label={`${tr(t, "slot", { number: index + 1 })}, ${noteName(event.pitch, event.accidental)}, ${tr(t, event.accidental ?? "natural")}, ${tr(t, event.duration)}`}
-                    aria-pressed={selected}
+                    aria-pressed={performanceMode ? undefined : selected}
                     data-testid={`easy-composer-note-${index}`}
-                    onClick={(clickEvent) => {
-                      clickEvent.stopPropagation();
-                      onSelectEvent(index);
-                    }}
-                    onKeyDown={(keyEvent) => {
-                      keyEvent.stopPropagation();
-                      if (keyEvent.key === "Enter" || keyEvent.key === " ") {
-                        keyEvent.preventDefault();
+                    onClick={performanceMode ? undefined : (clickEvent) => {
+                        clickEvent.stopPropagation();
                         onSelectEvent(index);
-                      }
-                    }}
+                      }}
+                    onKeyDown={performanceMode ? undefined : (keyEvent) => {
+                        keyEvent.stopPropagation();
+                        if (keyEvent.key === "Enter" || keyEvent.key === " ") {
+                          keyEvent.preventDefault();
+                          onSelectEvent(index);
+                        }
+                      }}
                   >
                     {ledgerYs.map((ledgerY, i) => <line key={i} className="easy-composer__ledger" x1={x - 14} y1={ledgerY} x2={x + 14} y2={ledgerY} />)}
                     <text x={x} y={Math.max(19, y - 14)} textAnchor="middle" className="easy-composer__note-label">{noteName(event.pitch, event.accidental)}</text>
@@ -298,15 +344,15 @@ export function EasyComposerSurface({
             )}
           </div>
         </div>
-        {full && <p className="easy-composer__full" role="status" data-testid="easy-composer-full">{tr(t, "easyComposerFull")}</p>}
+        {full && !performanceMode && <p className="easy-composer__full" role="status" data-testid="easy-composer-full">{tr(t, "easyComposerFull")}</p>}
 
-        <div className="easy-composer__mode-strip" data-testid="easy-composer-mode">
+        {!performanceMode && <div className="easy-composer__mode-strip" data-testid="easy-composer-mode">
           <span className={`easy-composer__mode-dot${isEditing ? " is-editing" : ""}`} />
           <span>{isEditing ? tr(t, "easyComposerEditingNote", { number: (selectedEventIndex ?? 0) + 1 }) : tr(t, "easyComposerSelectPitch")}</span>
           {isEditing && <button type="button" className="easy-composer__new-note" data-testid="easy-composer-new-note" onClick={onNewNote}><RotateCcw size={15} />{tr(t, "easyComposerNewNote")}</button>}
-        </div>
+        </div>}
 
-        <div className="easy-composer__controls">
+        {!performanceMode && <div className="easy-composer__controls">
           <section className="easy-composer__control-panel easy-composer__pitch-panel" aria-label={tr(t, "easyComposerSelectPitch")}>
             <div className="easy-composer__panel-heading">
               <h2 className="easy-composer__control-title"><Music2 size={17} />{tr(t, "easyComposerSelectPitch")}</h2>
@@ -325,18 +371,6 @@ export function EasyComposerSurface({
                 ))}
               </div>
             </div>
-            <div className="easy-composer__pitch-setting">
-              <span className="easy-composer__setting-label">{tr(t, "octave")}</span>
-              <div className="easy-composer__pitch-row" role="group" aria-label={tr(t, "octave")}>
-                {([
-                  { value: -1, key: "easyComposerLowerOctave" },
-                  { value: 0, key: "easyComposerWrittenOctave" },
-                  { value: 1, key: "easyComposerHigherOctave" },
-                ] as { value: EasyComposerOctaveShift; key: string }[]).map(({ value, key }) => (
-                  <button key={value} type="button" className="easy-composer__pitch-choice" aria-label={tr(t, key)} aria-pressed={octaveShift === value} data-testid={`easy-composer-octave-${value}`} onClick={() => onOctaveShiftChange(value)}>{tr(t, key)}</button>
-                ))}
-              </div>
-            </div>
           </section>
 
           <div className="easy-composer__side-controls">
@@ -348,6 +382,18 @@ export function EasyComposerSurface({
                     <span className="easy-composer__rhythm-symbol" aria-hidden="true">{value === "eighth" ? "♪" : value === "quarter" ? "♩" : "𝅗𝅥"}</span><span>{tr(t, value)}</span>
                   </button>
                 ))}
+              </div>
+              <div className="easy-composer__pitch-setting easy-composer__rhythm-octave-setting">
+                <span className="easy-composer__setting-label">{tr(t, "octave")}</span>
+                <div className="easy-composer__pitch-row" role="group" aria-label={tr(t, "octave")}>
+                  {([
+                    { value: -1, key: "easyComposerLowerOctave" },
+                    { value: 0, key: "easyComposerWrittenOctave" },
+                    { value: 1, key: "easyComposerHigherOctave" },
+                  ] as { value: EasyComposerOctaveShift; key: string }[]).map(({ value, key }) => (
+                    <button key={value} type="button" className="easy-composer__pitch-choice" aria-label={tr(t, key)} aria-pressed={octaveShift === value} data-testid={`easy-composer-octave-${value}`} onClick={() => onOctaveShiftChange(value)}>{tr(t, key)}</button>
+                  ))}
+                </div>
               </div>
             </section>
             <section className="easy-composer__control-panel" aria-label={tr(t, "timeSignature")}>
@@ -370,7 +416,7 @@ export function EasyComposerSurface({
               </div>
             </section>
           </div>
-        </div>
+        </div>}
       </section>
     </main>
   );

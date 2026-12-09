@@ -59,6 +59,35 @@
 .easy-composer__score-play[aria-pressed="true"] { border-color: #a75a3f; background: #c26e4f; }
 .easy-composer__score-play svg { display: block; }
 .easy-composer__score-play:focus-visible { outline: 3px solid rgba(215,168,61,.68); outline-offset: 2px; }
+.easy-composer--performance {
+  position: fixed; inset: 0; z-index: 12000; display: block; width: 100vw; max-width: none; height: 100dvh;
+  margin: 0; padding: 0; overflow: hidden; background: var(--ec-paper);
+}
+.easy-composer__card--performance {
+  display: flex; width: 100%; height: 100%; min-height: 0; flex-direction: column; overflow: hidden;
+  border: 0; border-radius: 0; background: var(--ec-paper); box-shadow: none;
+}
+.easy-composer__performance-header {
+  position: relative; display: flex; flex: 0 0 58px; align-items: center; justify-content: center;
+  min-height: 58px; padding: 8px 58px; border-bottom: 1px solid #e1e9df; background: #fffdf6;
+}
+.easy-composer__feedback-dot {
+  display: block; width: 20px; height: 20px; border: 3px solid #fff; border-radius: 50%;
+  background: #9aa8a3; box-shadow: 0 0 0 2px #c8d3cf, 0 2px 7px rgba(35,65,54,.14);
+  transition: background-color .1s ease, box-shadow .1s ease;
+}
+.easy-composer__feedback-dot--correct { background: #2ca875; box-shadow: 0 0 0 2px #a9dfc1, 0 0 14px rgba(44,168,117,.35); }
+.easy-composer__feedback-dot--wrong { background: #dc5e5a; box-shadow: 0 0 0 2px #f1b7ae, 0 0 14px rgba(220,94,90,.3); }
+.easy-composer__mic-issue {
+  position: absolute; left: 14px; max-width: min(40vw, 430px); overflow: hidden; color: #9b5946;
+  font-size: 11px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap;
+}
+.easy-composer__performance-exit {
+  position: absolute; top: 10px; right: 12px; display: grid; width: 38px; height: 38px; place-items: center;
+  border: 1px solid #d8e5db; border-radius: 12px; color: #536e65; background: #fff; cursor: pointer;
+}
+.easy-composer__performance-exit:hover { color: #9b5946; background: #fff5ef; }
+.easy-composer__performance-exit:focus-visible { outline: 3px solid rgba(215,168,61,.68); outline-offset: 2px; }
 .easy-composer__scroll-shell { position: relative; }
 .easy-composer__staff-wrap {
   position: relative; overflow-x: auto; overflow-y: hidden; padding: 5px 15px 13px;
@@ -157,6 +186,13 @@
 .easy-composer__action:disabled { cursor: not-allowed; opacity: .45; }
 .easy-composer__action--remove { color: #9b5946; }
 .easy-composer button:focus-visible, .easy-composer__range:focus-visible { outline: 3px solid rgba(215,168,61,.68); outline-offset: 2px; }
+.easy-composer--performance .easy-composer__scroll-shell { display: flex; flex: 1; min-height: 0; align-items: stretch; }
+.easy-composer--performance .easy-composer__staff-wrap {
+  display: flex; width: 100%; min-height: 0; flex: 1; align-items: center; padding: 0 16px 8px;
+  cursor: default; scrollbar-width: none;
+}
+.easy-composer--performance .easy-composer__staff-wrap::-webkit-scrollbar { display: none; }
+.easy-composer--performance .easy-composer__note { cursor: default; }
 
 @media (max-width: 760px) {
   .easy-composer { gap: 13px; padding: 10px; }
@@ -180,6 +216,7 @@
   .easy-composer__solfege { min-height: 45px; font-size: 13px; }
   .easy-composer__pitch-choice { padding-inline: 5px; font-size: 9px; }
   .easy-composer__action { font-size: 9px; padding-inline: 6px; }
+  .easy-composer__mic-issue { left: 9px; max-width: calc(50vw - 35px); font-size: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .easy-composer__note, .easy-composer__choice, .easy-composer__pitch-choice, .easy-composer__action, .easy-composer__solfege { transition: none; }
