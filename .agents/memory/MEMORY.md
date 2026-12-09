@@ -3,3 +3,4 @@
 - [Student mission progression](student-mission-progression.md) — every mission remains repeatable with harder goals; use child-appropriate challenges within the app's musical limits.
 - [Audio attempt cancellation](audio-attempt-cancellation.md) — invalidate delayed microphone and playback requests when a practice tool stops.
 - [Practice playback timing](practice-playback-timing.md) — use one high-resolution clock for count-in visuals and avoid media-time quantization in progress animations.
+- [Android browser support](android-browser-support.md) — keep student practice, microphone feedback, and touch layouts usable in Android browsers such as Chrome.
