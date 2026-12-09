@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Music2, Play, Square, Trash2, RotateCcw, Timer, Music } from "lucide-react";
 import {
   easyComposerStaffStep,
@@ -10,6 +10,7 @@ import {
   type EasyComposerMeter,
   type EasyComposerOctaveShift,
 } from "@/lib/easy-composer";
+import type { InstrumentMode } from "@/lib/instrument-pitch";
 import type { Translate } from "@/lib/locales";
 import "./easy-composer-surface.css";
 
@@ -18,13 +19,14 @@ type EasyComposerSurfaceProps = {
   clef: ComposerClef;
   meter: EasyComposerMeter;
   tempo: number;
+  instrument: InstrumentMode;
   pitchIndex: number;
   octaveShift: EasyComposerOctaveShift;
   accidental: EasyComposerAccidental;
   duration: EasyComposerDuration;
   selectedEventIndex: number | null;
   activeEventIndex: number | null;
-  activeProgress: number;
+  playbackBeat: number;
   isEditing: boolean;
   playing: boolean;
   t: Translate;
@@ -34,6 +36,7 @@ type EasyComposerSurfaceProps = {
   onDurationChange: (value: EasyComposerDuration) => void;
   onMeterChange: (value: EasyComposerMeter) => void;
   onTempoChange: (value: number) => void;
+  onInstrumentChange: (value: InstrumentMode) => void;
   onAddNote: () => void;
   onNewNote: () => void;
   onSelectEvent: (index: number) => void;
@@ -69,10 +72,10 @@ function yForPitch(pitch: number, clef: ComposerClef) {
 type ScorePlacement = { event: EasyComposerEvent; index: number; startBeat: number };
 
 export function EasyComposerSurface({
-  events, clef, meter, tempo, pitchIndex, octaveShift, accidental, duration, selectedEventIndex,
-  activeEventIndex, activeProgress, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
+  events, clef, meter, tempo, instrument, pitchIndex, octaveShift, accidental, duration, selectedEventIndex,
+  activeEventIndex, playbackBeat, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
   onAccidentalChange, onDurationChange, onMeterChange, onTempoChange, onAddNote,
-  onNewNote, onSelectEvent, onRemoveSelected, onRemoveLast, onPlay,
+  onInstrumentChange, onNewNote, onSelectEvent, onRemoveSelected, onRemoveLast, onPlay,
 }: EasyComposerSurfaceProps) {
   const timeline = useMemo(() => easyComposerTimeline(events, meter), [events, meter]);
   const measureCount = Math.max(1, Math.ceil(timeline.totalBeats / meter));
@@ -106,13 +109,19 @@ export function EasyComposerSurface({
     previousLengthRef.current = events.length;
   }, [events.length, measureCount]);
 
-  useEffect(() => {
-    if (activeEventIndex === null || !scrollerRef.current) return;
-    const activeNote = scrollerRef.current.querySelector(`[data-testid="easy-composer-note-${activeEventIndex}"]`);
-    activeNote?.scrollIntoView({behavior:"smooth",block:"nearest",inline:"nearest"});
-  }, [activeEventIndex]);
+  useLayoutEffect(() => {
+    const viewport = scrollerRef.current;
+    if (!playing || !viewport) return;
+    const playheadX = FIRST_BEAT_X + playbackBeat * beatWidth;
+    const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+    const targetScroll = playheadX - viewport.clientWidth * 0.4;
+    viewport.scrollLeft = Math.max(0, Math.min(maxScroll, targetScroll));
+  }, [playing, playbackBeat, beatWidth]);
 
   const pitchValue = (clef === "bass" ? 48 : 60) + SEMITONES[pitchIndex] + octaveShift * 12;
+  const instrumentHint = instrument === "trombone" || instrument === "voice"
+    ? tr(t, "soundsAsWritten")
+    : tr(t, instrument === "trumpet" ? "trumpetSoundsLower" : instrument === "euphonium" ? "euphoniumSoundsLower" : "hornSoundsLower");
   return (
     <main className="easy-composer" data-testid="easy-composer-surface">
       <header className="easy-composer__intro">
@@ -129,7 +138,30 @@ export function EasyComposerSurface({
             <span className="easy-composer__score-kicker">{tr(t, "yourSong")}</span>
             <strong>{tr(t, "easyComposerScoreHint")}</strong>
           </div>
-          <span className="easy-composer__clef-label" data-testid="easy-composer-clef">{tr(t, clef === "bass" ? "bassClef" : "trebleClef")}</span>
+          <div className="easy-composer__score-tools">
+            <label className="easy-composer__instrument" htmlFor="easy-composer-instrument">
+              <span>{tr(t, "instrument")}</span>
+              <select id="easy-composer-instrument" value={instrument} onChange={(event) => onInstrumentChange(event.currentTarget.value as InstrumentMode)} data-testid="select-easy-composer-instrument">
+                <option value="trombone">{tr(t, "tromboneBass")}</option>
+                <option value="trumpet">{tr(t, "trumpetBbTreble")}</option>
+                <option value="euphonium">{tr(t, "euphoniumBbTreble")}</option>
+                <option value="horn">{tr(t, "frenchHornTreble")}</option>
+                <option value="voice">{tr(t, "voiceInC")}</option>
+              </select>
+              <small>{instrumentHint}</small>
+            </label>
+            <button
+              type="button"
+              className="easy-composer__score-play"
+              aria-label={tr(t, playing ? "stop" : "playTune")}
+              aria-pressed={playing}
+              title={tr(t, playing ? "stop" : "playTune")}
+              data-testid="easy-composer-play"
+              onClick={onPlay}
+            >
+              {playing ? <Square size={13} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
+            </button>
+          </div>
         </div>
         <div className="easy-composer__scroll-shell">
           <div
@@ -196,7 +228,9 @@ export function EasyComposerSurface({
                   y > STAFF_BOTTOM ? STAFF_BOTTOM + (i + 1) * STAFF_STEP_PX * 2 : STAFF_TOP - (i + 1) * STAFF_STEP_PX * 2,
                 );
                 const barWidth = BEATS[event.duration] * beatWidth * 0.72;
-                const progress = active ? Math.max(0, Math.min(1, activeProgress)) : 0;
+                const progress = playing
+                  ? Math.max(0, Math.min(1, (playbackBeat - startBeat) / BEATS[event.duration]))
+                  : 0;
                 return (
                   <g
                     key={index}
@@ -249,6 +283,7 @@ export function EasyComposerSurface({
                       height="7"
                       rx="3.5"
                       className="easy-composer__duration-fill"
+                      data-testid={`easy-composer-duration-fill-${index}`}
                     />
                   </g>
                 );
@@ -283,9 +318,9 @@ export function EasyComposerSurface({
             </div>
             <div className="easy-composer__pitch-setting">
               <span className="easy-composer__setting-label">{tr(t, "accidental")}</span>
-              <div className="easy-composer__pitch-row" role="group" aria-label={tr(t, "accidental")}>
+              <div className="easy-composer__pitch-row easy-composer__accidentals" role="group" aria-label={tr(t, "accidental")}>
                 {(["natural", "sharp", "flat"] as EasyComposerAccidental[]).map((value) => (
-                  <button key={value} type="button" className="easy-composer__pitch-choice" aria-label={tr(t, value)} aria-pressed={accidental === value} data-testid={`easy-composer-accidental-${value}`} onClick={() => onAccidentalChange(value)}>{tr(t, value)}</button>
+                  <button key={value} type="button" className="easy-composer__pitch-choice" aria-label={tr(t, value)} title={tr(t, value)} aria-pressed={accidental === value} data-testid={`easy-composer-accidental-${value}`} onClick={() => onAccidentalChange(value)}><span aria-hidden="true">{value === "natural" ? "♮" : value === "sharp" ? "♯" : "♭"}</span></button>
                 ))}
               </div>
             </div>
@@ -326,7 +361,6 @@ export function EasyComposerSurface({
               <label className="easy-composer__tempo-head" htmlFor="easy-composer-tempo"><span>{tr(t, "songSpeed")}</span><span className="easy-composer__tempo-value" data-testid="easy-composer-tempo-value">{tr(t, "beatsPerMinute", { tempo })}</span></label>
               <input id="easy-composer-tempo" className="easy-composer__range" type="range" min="60" max="140" step="1" value={tempo} aria-label={tr(t, "songSpeed")} data-testid="easy-composer-tempo" onChange={(event) => onTempoChange(Number(event.currentTarget.value))} />
               <div className="easy-composer__action-row">
-                <button type="button" className="easy-composer__action easy-composer__action--play" aria-label={tr(t, playing ? "stop" : "playTune")} data-testid="easy-composer-play" onClick={onPlay}>{playing ? <Square size={16} fill="currentColor" /> : <Play size={17} fill="currentColor" />}<span>{tr(t, playing ? "stop" : "playTune")}</span></button>
                 {isEditing ? (
                   <button type="button" className="easy-composer__action easy-composer__action--remove" aria-label={tr(t, "removeSelected")} title={tr(t, "easyComposerUndo")} disabled={selectedEventIndex === null} data-testid="easy-composer-remove-selected" onClick={onRemoveSelected}><Trash2 size={16} /><span>{tr(t, "removeSelected")}</span></button>
                 ) : (

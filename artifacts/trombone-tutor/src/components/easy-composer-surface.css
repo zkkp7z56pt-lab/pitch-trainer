@@ -34,16 +34,31 @@
   box-shadow: 0 12px 34px rgba(48,80,68,.09);
 }
 .easy-composer__section-heading {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
   padding: 18px 22px 11px;
 }
-.easy-composer__section-heading > div { display: grid; gap: 1px; }
+.easy-composer__section-heading > div:not(.easy-composer__score-tools) { display: grid; gap: 1px; }
 .easy-composer__score-kicker { color: #9a8968; font: 800 9px "IBM Plex Mono", monospace; letter-spacing: .11em; text-transform: uppercase; }
 .easy-composer__section-heading strong { color: #365955; font: 900 17px "Baloo 2", sans-serif; }
-.easy-composer__clef-label {
-  padding: 6px 11px; border: 1px solid #d8e5d7; border-radius: 999px;
-  color: #5e786f; background: #f0f6ed; font-size: 11px; font-weight: 900; white-space: nowrap;
+.easy-composer__score-tools { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; }
+.easy-composer__instrument { display: grid; width: 225px; min-width: 0; gap: 3px; margin: 0; color: #45665c; text-align: left; }
+.easy-composer__instrument > span { font-size: 10px; font-weight: 900; }
+.easy-composer__instrument select {
+  width: 100%; min-height: 34px; padding: 5px 9px; border: 1px solid #d8e5d7; border-radius: 10px;
+  color: #45665c; background: #fff; font: 800 11px "Nunito", sans-serif;
 }
+.easy-composer__instrument small { color: var(--ec-muted); font-size: 9px; font-weight: 700; line-height: 1.25; }
+.easy-composer__score-play {
+  display: grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center; margin-top: 13px;
+  border: 1px solid #286d56; border-radius: 50%; color: #fff; background: #34795f;
+  box-shadow: 0 2px 5px rgba(52,121,95,.18); cursor: pointer; touch-action: manipulation;
+  transition: transform .14s ease, background-color .14s ease;
+}
+.easy-composer__score-play:hover { transform: translateY(-1px); background: #286a52; }
+.easy-composer__score-play:active { transform: translateY(1px); }
+.easy-composer__score-play[aria-pressed="true"] { border-color: #a75a3f; background: #c26e4f; }
+.easy-composer__score-play svg { display: block; }
+.easy-composer__score-play:focus-visible { outline: 3px solid rgba(215,168,61,.68); outline-offset: 2px; }
 .easy-composer__scroll-shell { position: relative; }
 .easy-composer__staff-wrap {
   position: relative; overflow-x: auto; overflow-y: hidden; padding: 5px 15px 13px;
@@ -64,6 +79,8 @@
 .easy-composer__duration-fill { fill: #d5a83f; filter: drop-shadow(0 1px 2px rgba(194,143,40,.26)); }
 .easy-composer__note:not(.playing) .easy-composer__duration-track { opacity: .65; }
 .easy-composer__note .easy-composer__duration-fill { transition: width .08s linear; }
+.easy-composer__note.playing .easy-composer__duration-track { fill: #f1e4bd; opacity: 1; }
+.easy-composer__note.playing .easy-composer__duration-fill { fill: #df9e21; filter: drop-shadow(0 1px 3px rgba(194,143,40,.48)); }
 .easy-composer__note-head { stroke: #26745d; stroke-width: 2.3; }
 .easy-composer__note-head--filled { fill: #26745d; }
 .easy-composer__note-head--open { fill: var(--ec-paper); }
@@ -119,6 +136,7 @@
 }
 .easy-composer__choice:hover, .easy-composer__pitch-choice:hover { transform: translateY(-1px); border-color: #9fc7ae; }
 .easy-composer__choice[aria-pressed="true"], .easy-composer__pitch-choice[aria-pressed="true"] { border-color: #34795f; color: #fff; background: #34795f; }
+.easy-composer__accidentals .easy-composer__pitch-choice span { font: 800 24px/1 "Noto Music", "Segoe UI Symbol", serif; }
 .easy-composer__rhythm-symbol { font: 23px/1 "Noto Music", "Segoe UI Symbol", serif; }
 .easy-composer__meter-choice { font-size: 14px; }
 .easy-composer__side-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -135,7 +153,6 @@
 }
 .easy-composer__action:hover:not(:disabled) { transform: translateY(-1px); }
 .easy-composer__action:disabled { cursor: not-allowed; opacity: .45; }
-.easy-composer__action--play { border-color: #34795f; color: #fff; background: #34795f; }
 .easy-composer__action--remove { color: #9b5946; }
 .easy-composer button:focus-visible, .easy-composer__range:focus-visible { outline: 3px solid rgba(215,168,61,.68); outline-offset: 2px; }
 
@@ -146,12 +163,14 @@
   .easy-composer__intro p { font-size: 11px; }
   .easy-composer__card { border-radius: 19px; }
   .easy-composer__section-heading { padding: 14px 14px 9px; }
+  .easy-composer__score-tools { width: 100%; }
+  .easy-composer__instrument { flex: 1; width: auto; max-width: 300px; }
   .easy-composer__staff-wrap { padding: 4px 10px 11px; }
   .easy-composer__score-track { height: 210px; }
   .easy-composer__mode-strip { margin: 0 11px 11px; }
   .easy-composer__controls { grid-template-columns: 1fr; gap: 9px; padding: 0 11px 12px; }
   .easy-composer__side-controls { grid-template-columns: 1fr; }
-  .easy-composer__action-row { grid-template-columns: 1fr 1fr; }
+  .easy-composer__action-row { grid-template-columns: 1fr; }
   .easy-composer__control-panel { padding: 12px; }
 }
 @media (max-width: 420px) {

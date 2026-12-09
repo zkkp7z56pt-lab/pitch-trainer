@@ -5,7 +5,7 @@ import { MAX_BARS } from '@/lib/composer-bars';
 import { canAddEasyComposerEvent,createEasyComposerWav,easyComposerDurationBeats,easyComposerMidiOctave,easyComposerNaturalMidi,easyComposerPitchClassIndex,easyComposerTimeline,easyComposerTotalBeats,type EasyComposerAccidental,type EasyComposerDuration,type EasyComposerEvent,type EasyComposerMeter,type EasyComposerOctaveShift } from '@/lib/easy-composer';
 import { EasyComposerSurface } from '@/components/easy-composer-surface';
 
-export default function EasyComposerMode({referenceA4,instrument,t,notify}:{referenceA4:number;instrument:InstrumentMode;t:Translate;notify:(message:string)=>void}) {
+export default function EasyComposerMode({referenceA4,instrument,setInstrument,t,notify}:{referenceA4:number;instrument:InstrumentMode;setInstrument:(instrument:InstrumentMode)=>void;t:Translate;notify:(message:string)=>void}) {
   const clef=instrument==='trombone'?'bass':'treble';
   const baseOctave=clef==='bass'?3:4;
   const [events,setEvents]=useState<EasyComposerEvent[]>([]);
@@ -17,7 +17,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
   const [draftOctaveShift,setDraftOctaveShift]=useState<EasyComposerOctaveShift>(0);
   const [selectedEventIndex,setSelectedEventIndex]=useState<number|null>(null);
   const [activeEventIndex,setActiveEventIndex]=useState<number|null>(null);
-  const [activeProgress,setActiveProgress]=useState(0);
+  const [playbackBeat,setPlaybackBeat]=useState(0);
   const [playing,setPlaying]=useState(false);
   const audioRef=useRef<HTMLAudioElement|null>(null);
   const audioUrlRef=useRef<string|null>(null);
@@ -45,7 +45,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
     clearAudio();
     setPlaying(false);
     setActiveEventIndex(null);
-    setActiveProgress(0);
+    setPlaybackBeat(0);
   },[clearAudio]);
 
   useEffect(()=>()=> {
@@ -127,6 +127,12 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
     setTempo(next);
   };
 
+  const changeInstrument=(next:InstrumentMode)=>{
+    if(next===instrument)return;
+    if(playing)stopPlayback();
+    setInstrument(next);
+  };
+
   const removeSelected=()=>{
     if(selectedEventIndex===null)return;
     if(playing)stopPlayback();
@@ -167,6 +173,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
     if(playing){stopPlayback();return;}
     if(events.length===0){notify(t('addNoteBeforePlaying'));return;}
     stopPlayback();
+    setPlaybackBeat(0);
     const session=++playSessionRef.current;
     const url=URL.createObjectURL(createEasyComposerWav(events,tempo,referenceA4,instrument,meter));
     const placements=easyComposerTimeline(events,meter).placements;
@@ -183,7 +190,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
       clearAudio();
       setPlaying(false);
       setActiveEventIndex(null);
-      setActiveProgress(0);
+      setPlaybackBeat(0);
     };
     audio.onended=finish;
     audio.onerror=()=>{
@@ -199,9 +206,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
         const beat=audio.currentTime*tempo/60;
         const active=placements.find(({event,startBeat})=>beat>=startBeat&&beat<startBeat+easyComposerDurationBeats(event.duration));
         setActiveEventIndex(active?.index??null);
-        setActiveProgress(active
-          ? Math.max(0,Math.min(1,(beat-active.startBeat)/easyComposerDurationBeats(active.event.duration)))
-          : 0);
+        setPlaybackBeat(beat);
         animationFrameRef.current=window.requestAnimationFrame(updateActiveEvent);
       };
       updateActiveEvent();
@@ -217,13 +222,14 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
     clef={clef}
     meter={meter}
     tempo={tempo}
+    instrument={instrument}
     pitchIndex={pitchIndex}
     octaveShift={octaveShift}
     accidental={accidental}
     duration={duration}
     selectedEventIndex={selectedEventIndex}
     activeEventIndex={activeEventIndex}
-    activeProgress={activeProgress}
+    playbackBeat={playbackBeat}
     isEditing={selectedEventIndex!==null}
     playing={playing}
     t={t}
@@ -234,6 +240,7 @@ export default function EasyComposerMode({referenceA4,instrument,t,notify}:{refe
     onOctaveShiftChange={changeOctaveShift}
     onMeterChange={selectMeter}
     onTempoChange={changeTempo}
+    onInstrumentChange={changeInstrument}
     onAddNote={addNote}
     onNewNote={startNewNote}
     onPlay={togglePlayback}

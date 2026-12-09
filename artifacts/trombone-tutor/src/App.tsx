@@ -119,7 +119,7 @@ function App() {
  },[xp,studentLevel,studentRank,notify,t]);
   const pitchTrainer=<PitchPage settings={settings} setReferenceA4={setReferenceA4} instrument={instrument} setInstrument={setInstrument} t={t} record={record} notify={notify}/>;
    const composer=<ComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
-    const easyComposer=<EasyComposerMode referenceA4={settings.referenceA4} instrument={instrument} t={t} notify={notify}/>;
+    const easyComposer=<EasyComposerMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t} notify={notify}/>;
    const echo=<EchoMode referenceA4={settings.referenceA4} instrument={instrument} setInstrument={setInstrument} t={t}/>;
   const modeOptions=[
    {id:'pitch',path:'/pitch',label:t('pitchTrainer'),icon:AudioLines,active:location==='/'||location==='/pitch',testId:'link-mode-pitch'},
