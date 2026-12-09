@@ -279,10 +279,11 @@ export function EasyComposerSurface({
                     <rect
                       x={x - barWidth / 2}
                       y="176"
-                      width={barWidth * progress}
+                      width={barWidth}
                       height="7"
                       rx="3.5"
                       className="easy-composer__duration-fill"
+                      style={{ transform: `scaleX(${progress})` }}
                       data-testid={`easy-composer-duration-fill-${index}`}
                     />
                   </g>
