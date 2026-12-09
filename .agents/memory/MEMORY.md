@@ -2,3 +2,4 @@
 - [GitHub remote sync](github-remote-sync.md) — the local origin/main can lag GitHub; base production commits on the connected repository's current main tree.
 - [Student mission progression](student-mission-progression.md) — every mission remains repeatable with harder goals; use child-appropriate challenges within the app's musical limits.
 - [Audio attempt cancellation](audio-attempt-cancellation.md) — invalidate delayed microphone and playback requests when a practice tool stops.
+- [Practice playback timing](practice-playback-timing.md) — use one high-resolution clock for count-in visuals and avoid media-time quantization in progress animations.

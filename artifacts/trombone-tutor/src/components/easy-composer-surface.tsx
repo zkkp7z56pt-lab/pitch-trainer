@@ -123,10 +123,11 @@ export function EasyComposerSurface({
     const viewport = scrollerRef.current;
     if (!playing || !viewport) return;
     const playheadX = FIRST_BEAT_X + playbackBeat * beatWidth;
-    const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
-    const targetScroll = playheadX - viewport.clientWidth * 0.4;
+    const viewportWidth = scoreViewportWidth + 30;
+    const maxScroll = Math.max(0, scoreWidth - scoreViewportWidth);
+    const targetScroll = playheadX - viewportWidth * 0.4;
     viewport.scrollLeft = Math.max(0, Math.min(maxScroll, targetScroll));
-  }, [playing, playbackBeat, beatWidth]);
+  }, [playing, playbackBeat, beatWidth, scoreViewportWidth, scoreWidth]);
 
   const pitchValue = (clef === "bass" ? 48 : 60) + SEMITONES[pitchIndex] + octaveShift * 12;
   const instrumentHint = instrument === "trombone" || instrument === "voice"
@@ -354,11 +355,10 @@ export function EasyComposerSurface({
                     <rect
                       x={x - barWidth / 2}
                       y="176"
-                      width={barWidth}
+                      width={barWidth * progress}
                       height="7"
                       rx="3.5"
                       className="easy-composer__duration-fill"
-                      style={{ transform: `scaleX(${progress})` }}
                       data-testid={`easy-composer-duration-fill-${index}`}
                     />
                   </g>

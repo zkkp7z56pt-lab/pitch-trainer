@@ -124,13 +124,10 @@
 .easy-composer__note:hover { transform: translateY(-2px); }
 .easy-composer__note:focus-visible { outline: none; filter: drop-shadow(0 0 3px rgba(38,116,93,.6)); }
 .easy-composer__duration-track { fill: #e6e9d9; }
-.easy-composer__duration-fill {
-  fill: #d5a83f; filter: drop-shadow(0 1px 2px rgba(194,143,40,.26));
-  transform-box: fill-box; transform-origin: left center; transition: transform .06s linear;
-}
+.easy-composer__duration-fill { fill: #d5a83f; }
 .easy-composer__note:not(.playing) .easy-composer__duration-track { opacity: .65; }
 .easy-composer__note.playing .easy-composer__duration-track { fill: #f1e4bd; opacity: 1; }
-.easy-composer__note.playing .easy-composer__duration-fill { fill: #df9e21; filter: drop-shadow(0 1px 3px rgba(194,143,40,.48)); }
+.easy-composer__note.playing .easy-composer__duration-fill { fill: #df9e21; }
 .easy-composer__note-head { stroke: #26745d; stroke-width: 2.3; }
 .easy-composer__note-head--filled { fill: #26745d; }
 .easy-composer__note-head--open { fill: var(--ec-paper); }
