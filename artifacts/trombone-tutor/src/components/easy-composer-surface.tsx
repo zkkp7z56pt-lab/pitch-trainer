@@ -28,6 +28,8 @@ type EasyComposerSurfaceProps = {
   activeEventIndex: number | null;
   playbackBeat: number;
   performanceMode: boolean;
+  countingIn: boolean;
+  countInBeat: number | null;
   feedback: "waiting" | "correct" | "wrong";
   micIssue: "denied" | "unsupported" | "error" | null;
   isEditing: boolean;
@@ -46,6 +48,7 @@ type EasyComposerSurfaceProps = {
   onRemoveSelected: () => void;
   onRemoveLast: () => void;
   onPlay: () => void;
+  onPerformancePlay: () => void;
   onExitPerformance: () => void;
 };
 
@@ -77,9 +80,9 @@ type ScorePlacement = { event: EasyComposerEvent; index: number; startBeat: numb
 
 export function EasyComposerSurface({
   events, clef, meter, tempo, instrument, pitchIndex, octaveShift, accidental, duration, selectedEventIndex,
-  activeEventIndex, playbackBeat, performanceMode, feedback, micIssue, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
+  activeEventIndex, playbackBeat, performanceMode, countingIn, countInBeat, feedback, micIssue, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
   onAccidentalChange, onDurationChange, onMeterChange, onTempoChange, onAddNote,
-  onInstrumentChange, onNewNote, onSelectEvent, onRemoveSelected, onRemoveLast, onPlay, onExitPerformance,
+  onInstrumentChange, onNewNote, onSelectEvent, onRemoveSelected, onRemoveLast, onPlay, onPerformancePlay, onExitPerformance,
 }: EasyComposerSurfaceProps) {
   const timeline = useMemo(() => easyComposerTimeline(events, meter), [events, meter]);
   const measureCount = Math.max(1, Math.ceil(timeline.totalBeats / meter));
@@ -87,6 +90,7 @@ export function EasyComposerSurface({
     event, index, startBeat,
   }));
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const performancePlayRef = useRef<HTMLButtonElement>(null);
   const performanceExitRef = useRef<HTMLButtonElement>(null);
   const scorePlayRef = useRef<HTMLButtonElement>(null);
   const [scoreViewportWidth, setScoreViewportWidth] = useState(0);
@@ -151,7 +155,11 @@ export function EasyComposerSurface({
         if (event.key === "Escape") exitPerformance();
         if (event.key === "Tab") {
           event.preventDefault();
-          performanceExitRef.current?.focus();
+          if (event.shiftKey) {
+            if (document.activeElement === performancePlayRef.current) performanceExitRef.current?.focus();
+            else performancePlayRef.current?.focus();
+          } else if (document.activeElement === performanceExitRef.current) performancePlayRef.current?.focus();
+          else performanceExitRef.current?.focus();
         }
       }}
     >
@@ -165,7 +173,20 @@ export function EasyComposerSurface({
 
       <section className={`easy-composer__card${performanceMode ? " easy-composer__card--performance" : ""}`} aria-label={tr(t, "easyComposerTitle")}>
         {performanceMode ? (
-          <div className="easy-composer__performance-header">
+          <div className={`easy-composer__performance-header${countingIn ? " easy-composer__performance-header--count-in" : ""}`}>
+            <button
+              ref={performancePlayRef}
+              type="button"
+              className="easy-composer__performance-play"
+              aria-label={tr(t, playing || countingIn ? "stop" : "playTune")}
+              aria-pressed={playing || countingIn}
+              title={tr(t, playing || countingIn ? "stop" : "playTune")}
+              data-testid="easy-composer-performance-play"
+              onClick={onPerformancePlay}
+              autoFocus
+            >
+              {playing || countingIn ? <Square size={15} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
+            </button>
             <span
               className={`easy-composer__feedback-dot easy-composer__feedback-dot--${micIssue ? "waiting" : feedback}`}
               role="status"
@@ -174,7 +195,15 @@ export function EasyComposerSurface({
               data-testid="easy-composer-performance-feedback"
             />
             {micIssue && <span className="easy-composer__mic-issue">{feedbackLabel}</span>}
-            <button ref={performanceExitRef} type="button" className="easy-composer__performance-exit" aria-label={tr(t, "stop")} title={tr(t, "stop")} onClick={exitPerformance} autoFocus>
+            {countingIn && countInBeat !== null && <div className="easy-composer__count-in" role="group" aria-label={tr(t, "countInInfo", { beats: meter * 2 })} data-testid="easy-composer-count-in">
+              <span className="easy-composer__count-in-bar">{Math.floor(countInBeat / meter) + 1}/2</span>
+              <div className="easy-composer__count-in-beats">
+                {Array.from({ length: meter }, (_, index) => (
+                  <span key={index} className={index === countInBeat % meter ? "is-active" : ""} aria-current={index === countInBeat % meter ? "step" : undefined}>{index + 1}</span>
+                ))}
+              </div>
+            </div>}
+            <button ref={performanceExitRef} type="button" className="easy-composer__performance-exit" aria-label={tr(t, "stop")} title={tr(t, "stop")} onClick={exitPerformance}>
               <X size={20} />
             </button>
           </div>

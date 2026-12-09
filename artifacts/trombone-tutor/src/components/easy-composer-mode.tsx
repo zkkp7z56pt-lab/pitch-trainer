@@ -9,6 +9,18 @@ import { EasyComposerSurface } from '@/components/easy-composer-surface';
 
 type PlaybackPlacement={event:EasyComposerEvent;index:number;startBeat:number};
 
+function scheduleCountClick(context:AudioContext,when:number,accent:boolean){
+  const oscillator=context.createOscillator(),gain=context.createGain();
+  oscillator.type='sine';
+  oscillator.frequency.setValueAtTime(accent?1320:900,when);
+  gain.gain.setValueAtTime(.0001,when);
+  gain.gain.exponentialRampToValueAtTime(accent ? 0.24 : 0.17,when+.004);
+  gain.gain.exponentialRampToValueAtTime(.0001,when+.09);
+  oscillator.connect(gain);gain.connect(context.destination);
+  oscillator.start(when);oscillator.stop(when+.1);
+  oscillator.onended=()=>{oscillator.disconnect();gain.disconnect()};
+}
+
 export default function EasyComposerMode({referenceA4,instrument,setInstrument,t,notify}:{referenceA4:number;instrument:InstrumentMode;setInstrument:(instrument:InstrumentMode)=>void;t:Translate;notify:(message:string)=>void}) {
   const clef=instrument==='trombone'?'bass':'treble';
   const baseOctave=clef==='bass'?3:4;
@@ -23,6 +35,8 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
   const [activeEventIndex,setActiveEventIndex]=useState<number|null>(null);
   const [playbackBeat,setPlaybackBeat]=useState(0);
   const [playing,setPlaying]=useState(false);
+  const [countingIn,setCountingIn]=useState(false);
+  const [countInBeat,setCountInBeat]=useState<number|null>(null);
   const [performanceMode,setPerformanceMode]=useState(false);
   const [feedback,setFeedback]=useState<'waiting'|'correct'|'wrong'>('waiting');
   const [micIssue,setMicIssue]=useState<'denied'|'unsupported'|'error'|null>(null);
@@ -34,7 +48,9 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
   const microphoneStreamRef=useRef<MediaStream|null>(null);
   const microphoneContextRef=useRef<AudioContext|null>(null);
   const microphoneFrameRef=useRef<number|undefined>(undefined);
+  const countInTimersRef=useRef<number[]>([]);
   const playbackBeatRef=useRef(0);
+  const practiceListeningRef=useRef(false);
   const referenceA4Ref=useRef(referenceA4);
   referenceA4Ref.current=referenceA4;
   const selectedEvent=selectedEventIndex===null?null:events[selectedEventIndex]??null;
@@ -65,22 +81,36 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     setMicIssue(null);
   },[]);
 
-  const stopPlayback=useCallback(()=>{
+  const clearCountInTimers=useCallback(()=>{
+    countInTimersRef.current.forEach(window.clearTimeout);
+    countInTimersRef.current=[];
+  },[]);
+
+  const stopPerformancePlayback=useCallback(()=>{
     playSessionRef.current+=1;
     if(animationFrameRef.current!==undefined)window.cancelAnimationFrame(animationFrameRef.current);
     animationFrameRef.current=undefined;
+    clearCountInTimers();
     clearAudio();
     setPlaying(false);
+    setCountingIn(false);
+    setCountInBeat(null);
     setActiveEventIndex(null);
     setPlaybackBeat(0);
     playbackBeatRef.current=0;
-    setPerformanceMode(false);
+    practiceListeningRef.current=false;
     stopMicrophone();
-  },[clearAudio,stopMicrophone]);
+  },[clearAudio,clearCountInTimers,stopMicrophone]);
+
+  const stopPlayback=useCallback(()=>{
+    stopPerformancePlayback();
+    setPerformanceMode(false);
+  },[stopPerformancePlayback]);
 
   useEffect(()=>()=> {
     playSessionRef.current+=1;
     if(animationFrameRef.current!==undefined)window.cancelAnimationFrame(animationFrameRef.current);
+    countInTimersRef.current.forEach(window.clearTimeout);
     const audio=audioRef.current;
     if(audio){audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();}
     if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);
@@ -174,22 +204,18 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     setInstrument(next);
   };
 
-  const startMicrophone=async(placements:PlaybackPlacement[],selectedInstrument:InstrumentMode)=>{
+  const startMicrophone=async(placements:PlaybackPlacement[],selectedInstrument:InstrumentMode,context:AudioContext|null)=>{
     const request=microphoneAttemptRef.current.begin();
-    const AudioContextConstructor=window.AudioContext??(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
-    if(!navigator.mediaDevices?.getUserMedia||!AudioContextConstructor){setMicIssue('unsupported');return;}
-    let context:AudioContext|undefined;
+    if(!navigator.mediaDevices?.getUserMedia||!context){setMicIssue('unsupported');return;}
     let stream:MediaStream|undefined;
     try{
-      context=new AudioContextConstructor({latencyHint:'interactive'});
-      microphoneContextRef.current=context;
-      await context.resume();
-      if(!microphoneAttemptRef.current.isCurrent(request)){void context.close().catch(()=>{});return;}
+      if(context.state!=='running')await context.resume();
+      if(!microphoneAttemptRef.current.isCurrent(request))return;
       stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
-      if(!microphoneAttemptRef.current.isCurrent(request)){stream.getTracks().forEach(track=>track.stop());void context.close().catch(()=>{});return;}
+      if(!microphoneAttemptRef.current.isCurrent(request)){stream.getTracks().forEach(track=>track.stop());return;}
       microphoneStreamRef.current=stream;
       if(context.state!=='running')await context.resume();
-      if(!microphoneAttemptRef.current.isCurrent(request)){stream.getTracks().forEach(track=>track.stop());void context.close().catch(()=>{});return;}
+      if(!microphoneAttemptRef.current.isCurrent(request)){stream.getTracks().forEach(track=>track.stop());return;}
 
       const source=context.createMediaStreamSource(stream);
       const analyser=context.createAnalyser();
@@ -212,7 +238,7 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
           const beat=playbackBeatRef.current;
           const active=placements.find(({event,startBeat})=>beat>=startBeat&&beat<startBeat+easyComposerDurationBeats(event.duration));
           let nextFeedback:'waiting'|'correct'|'wrong'='waiting';
-          if(frequency>35&&frequency<1200&&active){
+          if(practiceListeningRef.current&&frequency>35&&frequency<1200&&active){
             const accidentalShift=active.event.accidental==='sharp'?1:active.event.accidental==='flat'?-1:0;
             const expectedFrequency=frequencyForMidi(toSoundingMidi(active.event.pitch+accidentalShift,selectedInstrument),referenceA4Ref.current);
             const cents=1200*Math.log2(frequency/expectedFrequency);
@@ -226,10 +252,8 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
       microphoneFrameRef.current=window.requestAnimationFrame(detect);
     }catch(error){
       stream?.getTracks().forEach(track=>track.stop());
-      void context?.close().catch(()=>{});
       if(!microphoneAttemptRef.current.isCurrent(request))return;
       microphoneStreamRef.current=null;
-      microphoneContextRef.current=null;
       const name=(error as DOMException)?.name;
       setMicIssue(name==='NotAllowedError'||name==='PermissionDeniedError'?'denied':'error');
     }
@@ -271,45 +295,58 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     setSelectedEventIndex(index);
   };
 
-  const togglePlayback=()=>{
-    if(playing){stopPlayback();return;}
+  const openPerformance=()=>{
     if(events.length===0){notify(t('addNoteBeforePlaying'));return;}
-    stopPlayback();
-    setPlaybackBeat(0);
-    const session=++playSessionRef.current;
-    const url=URL.createObjectURL(createEasyComposerWav(events,tempo,referenceA4,instrument,meter));
-    const placements=easyComposerTimeline(events,meter).placements;
-    playbackBeatRef.current=0;
+    stopPerformancePlayback();
     setPerformanceMode(true);
     setFeedback('waiting');
     setMicIssue(null);
-    void startMicrophone(placements,instrument);
+  };
+
+  const startPerformancePlayback=()=>{
+    if(events.length===0){notify(t('addNoteBeforePlaying'));return;}
+    stopPerformancePlayback();
+    const session=++playSessionRef.current;
+    const placements=easyComposerTimeline(events,meter).placements;
+    const AudioContextConstructor=window.AudioContext??(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
+    let context:AudioContext|null=null;
+    if(AudioContextConstructor){
+      try{
+        context=new AudioContextConstructor({latencyHint:'interactive'});
+        microphoneContextRef.current=context;
+      }catch{
+        setMicIssue('unsupported');
+      }
+    }else setMicIssue('unsupported');
+    setFeedback('waiting');
+    setCountingIn(true);
+    setCountInBeat(null);
+    const url=URL.createObjectURL(createEasyComposerWav(events,tempo,referenceA4,instrument,meter));
     const audio=new Audio(url);
     audio.preload='auto';
+    audio.muted=true;
+    audio.loop=true;
     audioRef.current=audio;
     audioUrlRef.current=url;
+    playbackBeatRef.current=0;
+    void startMicrophone(placements,instrument,context);
+    let audioReady=false;
+    let countInComplete=false;
+    let melodyStarted=false;
     let finished=false;
-    const finish=()=>{
-      if(session!==playSessionRef.current||finished)return;
-      finished=true;
-      if(animationFrameRef.current!==undefined)window.cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current=undefined;
-      clearAudio();
-      setPlaying(false);
-      setActiveEventIndex(null);
-      setPlaybackBeat(0);
-      playbackBeatRef.current=0;
-      stopMicrophone();
-    };
-    audio.onended=finish;
-    audio.onerror=()=>{
-      if(session!==playSessionRef.current)return;
-      finish();
-      notify(t('soundStartFailed'));
-    };
-    setPlaying(true);
-    void audio.play().then(()=>{
-      if(session!==playSessionRef.current)return;
+    const totalCountInBeats=meter*2;
+    const beatDurationMs=60000/tempo;
+    const countInLeadMs=80;
+    const beginMelody=()=>{
+      if(!audioReady||!countInComplete||melodyStarted||session!==playSessionRef.current)return;
+      melodyStarted=true;
+      audio.loop=false;
+      audio.currentTime=0;
+      audio.muted=false;
+      practiceListeningRef.current=true;
+      setCountingIn(false);
+      setCountInBeat(null);
+      setPlaying(true);
       const updateActiveEvent=()=>{
         if(session!==playSessionRef.current||audio.paused||audio.ended)return;
         const beat=audio.currentTime*tempo/60;
@@ -320,11 +357,73 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
         animationFrameRef.current=window.requestAnimationFrame(updateActiveEvent);
       };
       updateActiveEvent();
+    };
+    const finish=()=>{
+      if(session!==playSessionRef.current||finished)return;
+      finished=true;
+      if(animationFrameRef.current!==undefined)window.cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current=undefined;
+      clearCountInTimers();
+      clearAudio();
+      setPlaying(false);
+      setCountingIn(false);
+      setCountInBeat(null);
+      setActiveEventIndex(null);
+      setPlaybackBeat(0);
+      playbackBeatRef.current=0;
+      practiceListeningRef.current=false;
+      stopMicrophone();
+    };
+    audio.onended=finish;
+    audio.onerror=()=>{
+      if(session!==playSessionRef.current)return;
+      finish();
+      notify(t('soundStartFailed'));
+    };
+    void audio.play().then(()=>{
+      if(session!==playSessionRef.current)return;
+      audioReady=true;
+      beginMelody();
     }).catch(()=>{
       if(session!==playSessionRef.current)return;
       finish();
       notify(t('soundStartFailed'));
     });
+    const beginCountIn=()=>{
+      if(session!==playSessionRef.current)return;
+      if(context?.state==='running'){
+        const firstClickAt=context.currentTime+countInLeadMs/1000;
+        for(let index=0;index<totalCountInBeats;index++){
+          scheduleCountClick(context,firstClickAt+index*beatDurationMs/1000,index%meter===0);
+        }
+      }
+      for(let index=0;index<totalCountInBeats;index++){
+        const timer=window.setTimeout(()=>{
+          if(session===playSessionRef.current)setCountInBeat(index);
+        },countInLeadMs+index*beatDurationMs);
+        countInTimersRef.current.push(timer);
+      }
+      const finishTimer=window.setTimeout(()=>{
+        if(session!==playSessionRef.current)return;
+        countInComplete=true;
+        setCountInBeat(null);
+        beginMelody();
+      },countInLeadMs+totalCountInBeats*beatDurationMs);
+      countInTimersRef.current.push(finishTimer);
+    };
+    if(context){
+      void context.resume().then(beginCountIn).catch(()=>{
+        if(session===playSessionRef.current){
+          setMicIssue('error');
+          beginCountIn();
+        }
+      });
+    }else beginCountIn();
+  };
+
+  const togglePerformancePlayback=()=>{
+    if(playing||countingIn){stopPerformancePlayback();return;}
+    startPerformancePlayback();
   };
 
   return <EasyComposerSurface
@@ -341,6 +440,8 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     activeEventIndex={activeEventIndex}
     playbackBeat={playbackBeat}
     performanceMode={performanceMode}
+    countingIn={countingIn}
+    countInBeat={countInBeat}
     feedback={feedback}
     micIssue={micIssue}
     isEditing={selectedEventIndex!==null}
@@ -356,7 +457,8 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     onInstrumentChange={changeInstrument}
     onAddNote={addNote}
     onNewNote={startNewNote}
-    onPlay={togglePlayback}
+    onPlay={openPerformance}
+    onPerformancePlay={togglePerformancePlayback}
     onExitPerformance={stopPlayback}
     onRemoveSelected={removeSelected}
     onRemoveLast={removeLast}
