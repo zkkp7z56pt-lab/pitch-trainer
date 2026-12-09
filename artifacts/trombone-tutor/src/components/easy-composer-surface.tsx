@@ -26,6 +26,7 @@ type EasyComposerSurfaceProps = {
   duration: EasyComposerDuration;
   selectedEventIndex: number | null;
   activeEventIndex: number | null;
+  noteResults: Record<number, "correct" | "wrong">;
   playbackBeat: number;
   performanceMode: boolean;
   countingIn: boolean;
@@ -80,7 +81,7 @@ type ScorePlacement = { event: EasyComposerEvent; index: number; startBeat: numb
 
 export function EasyComposerSurface({
   events, clef, meter, tempo, instrument, pitchIndex, octaveShift, accidental, duration, selectedEventIndex,
-  activeEventIndex, playbackBeat, performanceMode, countingIn, countInBeat, feedback, micIssue, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
+  activeEventIndex, noteResults, playbackBeat, performanceMode, countingIn, countInBeat, feedback, micIssue, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
   onAccidentalChange, onDurationChange, onMeterChange, onTempoChange, onAddNote,
   onInstrumentChange, onNewNote, onSelectEvent, onRemoveSelected, onRemoveLast, onPlay, onPerformancePlay, onExitPerformance,
 }: EasyComposerSurfaceProps) {
@@ -111,6 +112,7 @@ export function EasyComposerSurface({
     ? Math.max(BEAT_WIDTH, Math.min(160, (scoreViewportWidth - FIRST_BEAT_X - 16) / meter))
     : BEAT_WIDTH;
   const scoreWidth = FIRST_BEAT_X + measureCount * meter * beatWidth + 8;
+  const playheadX = FIRST_BEAT_X + playbackBeat * beatWidth;
 
   useEffect(() => {
     if (events.length > previousLengthRef.current && scrollerRef.current) {
@@ -122,7 +124,6 @@ export function EasyComposerSurface({
   useLayoutEffect(() => {
     const viewport = scrollerRef.current;
     if (!playing || !viewport) return;
-    const playheadX = FIRST_BEAT_X + playbackBeat * beatWidth;
     const viewportWidth = scoreViewportWidth + 30;
     const maxScroll = Math.max(0, scoreWidth - scoreViewportWidth);
     const targetScroll = playheadX - viewportWidth * 0.4;
@@ -303,17 +304,15 @@ export function EasyComposerSurface({
                 const ledgerYs = Array.from({ length: Math.floor(outside / 2) }, (_, i) =>
                   y > STAFF_BOTTOM ? STAFF_BOTTOM + (i + 1) * STAFF_STEP_PX * 2 : STAFF_TOP - (i + 1) * STAFF_STEP_PX * 2,
                 );
-                const barWidth = BEATS[event.duration] * beatWidth * 0.72;
-                const progress = playing
-                  ? Math.max(0, Math.min(1, (playbackBeat - startBeat) / BEATS[event.duration]))
-                  : 0;
+                const barWidth = BEATS[event.duration] * beatWidth * 0.88;
+                const result = noteResults[index];
                 return (
                   <g
                     key={index}
                     className={`easy-composer__note${selected ? " selected" : ""}${active ? " playing" : ""}`}
                     role={performanceMode ? undefined : "button"}
                     tabIndex={performanceMode ? -1 : 0}
-                    aria-label={`${tr(t, "slot", { number: index + 1 })}, ${noteName(event.pitch, event.accidental)}, ${tr(t, event.accidental ?? "natural")}, ${tr(t, event.duration)}`}
+                    aria-label={`${tr(t, "slot", { number: index + 1 })}, ${noteName(event.pitch, event.accidental)}, ${tr(t, event.accidental ?? "natural")}, ${tr(t, event.duration)}${result ? `, ${tr(t, result === "correct" ? "echoInTune" : "echoWrongNote")}` : ""}`}
                     aria-pressed={performanceMode ? undefined : selected}
                     data-testid={`easy-composer-note-${index}`}
                     onClick={performanceMode ? undefined : (clickEvent) => {
@@ -355,15 +354,21 @@ export function EasyComposerSurface({
                     <rect
                       x={x - barWidth / 2}
                       y="176"
-                      width={barWidth * progress}
+                      width={result ? barWidth : 0}
                       height="7"
                       rx="3.5"
-                      className="easy-composer__duration-fill"
+                      className={`easy-composer__duration-fill${result ? ` easy-composer__duration-fill--${result}` : ""}`}
+                      data-result={result ?? "pending"}
                       data-testid={`easy-composer-duration-fill-${index}`}
                     />
                   </g>
                 );
               })}
+              {performanceMode && playing && <g className="easy-composer__playhead" aria-hidden="true" pointerEvents="none" data-testid="easy-composer-playhead">
+                <line x1={playheadX} y1="48" x2={playheadX} y2="188" className="easy-composer__playhead-halo" />
+                <line x1={playheadX} y1="48" x2={playheadX} y2="188" className="easy-composer__playhead-line" />
+                <path d={`M ${playheadX - 6} 48 L ${playheadX + 6} 48 L ${playheadX} 57 Z`} className="easy-composer__playhead-tip" />
+              </g>}
             </svg>
             {events.length === 0 && (
               <div className="easy-composer__empty" data-testid="easy-composer-empty">

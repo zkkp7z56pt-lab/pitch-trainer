@@ -9,6 +9,7 @@ export type ComposerClef='bass'|'treble';
 export type EasyComposerPlacement={event:EasyComposerEvent;index:number;startBeat:number};
 
 const NATURAL_SEMITONES=[0,2,4,5,7,9,11];
+export const EASY_COMPOSER_MAX_BARS=8;
 
 export function easyComposerDurationBeats(duration:EasyComposerDuration) {
   return duration==='half'?2:duration==='eighth'?.5:1;
@@ -77,7 +78,7 @@ export function easyComposerTotalBeats(events:EasyComposerEvent[],meter?:EasyCom
     : easyComposerTimeline(events,meter).totalBeats;
 }
 
-export function canAddEasyComposerEvent(events:EasyComposerEvent[],duration:EasyComposerDuration,meter:EasyComposerMeter,maxBars=8) {
+export function canAddEasyComposerEvent(events:EasyComposerEvent[],duration:EasyComposerDuration,meter:EasyComposerMeter,maxBars=EASY_COMPOSER_MAX_BARS) {
   return easyComposerTimeline([...events,{pitch:0,duration}],meter).totalBeats<=meter*maxBars;
 }
 
