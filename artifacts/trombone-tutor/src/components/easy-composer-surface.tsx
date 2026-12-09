@@ -304,7 +304,6 @@ export function EasyComposerSurface({
                 const ledgerYs = Array.from({ length: Math.floor(outside / 2) }, (_, i) =>
                   y > STAFF_BOTTOM ? STAFF_BOTTOM + (i + 1) * STAFF_STEP_PX * 2 : STAFF_TOP - (i + 1) * STAFF_STEP_PX * 2,
                 );
-                const barWidth = BEATS[event.duration] * beatWidth * 0.88;
                 const result = noteResults[index];
                 return (
                   <g
@@ -329,6 +328,15 @@ export function EasyComposerSurface({
                   >
                     {ledgerYs.map((ledgerY, i) => <line key={i} className="easy-composer__ledger" x1={x - 14} y1={ledgerY} x2={x + 14} y2={ledgerY} />)}
                     <text x={x} y={Math.max(19, y - 14)} textAnchor="middle" className="easy-composer__note-label">{noteName(event.pitch, event.accidental)}</text>
+                    {result && <text
+                      x={x}
+                      y="43"
+                      textAnchor="middle"
+                      aria-hidden="true"
+                      className={`easy-composer__note-result easy-composer__note-result--${result}`}
+                      data-result={result}
+                      data-testid={`easy-composer-note-result-${index}`}
+                    >{result === "correct" ? "✓" : "×"}</text>}
                     {event.accidental && event.accidental !== "natural" && <text x={x - 17} y={y + 5} textAnchor="middle" className="easy-composer__accidental">{event.accidental === "sharp" ? "♯" : "♭"}</text>}
                     <ellipse
                       cx={x}
@@ -342,25 +350,6 @@ export function EasyComposerSurface({
                     {event.duration === "eighth" && <path className="easy-composer__flag" d={stemUp
                       ? `M ${stemX} ${stemEndY} C ${stemX + 16} ${stemEndY + 6}, ${stemX + 13} ${stemEndY + 16}, ${stemX + 3} ${stemEndY + 20} C ${stemX + 9} ${stemEndY + 12}, ${stemX + 7} ${stemEndY + 8}, ${stemX} ${stemEndY + 6}`
                       : `M ${stemX} ${stemEndY} C ${stemX - 16} ${stemEndY - 6}, ${stemX - 13} ${stemEndY - 16}, ${stemX - 3} ${stemEndY - 20} C ${stemX - 9} ${stemEndY - 12}, ${stemX - 7} ${stemEndY - 8}, ${stemX} ${stemEndY - 6}`} />}
-                    <rect
-                      x={x - barWidth / 2}
-                      y="176"
-                      width={barWidth}
-                      height="7"
-                      rx="3.5"
-                      className="easy-composer__duration-track"
-                      data-testid={`easy-composer-duration-bar-${index}`}
-                    />
-                    <rect
-                      x={x - barWidth / 2}
-                      y="176"
-                      width={result ? barWidth : 0}
-                      height="7"
-                      rx="3.5"
-                      className={`easy-composer__duration-fill${result ? ` easy-composer__duration-fill--${result}` : ""}`}
-                      data-result={result ?? "pending"}
-                      data-testid={`easy-composer-duration-fill-${index}`}
-                    />
                   </g>
                 );
               })}
