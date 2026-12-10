@@ -33,7 +33,6 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
   const [draftAccidental,setDraftAccidental]=useState<EasyComposerAccidental>('natural');
   const [draftOctaveShift,setDraftOctaveShift]=useState<EasyComposerOctaveShift>(0);
   const [selectedEventIndex,setSelectedEventIndex]=useState<number|null>(null);
-  const [activeEventIndex,setActiveEventIndex]=useState<number|null>(null);
   const [noteResults,setNoteResults]=useState<Record<number,NoteResult>>({});
   const [playbackBeat,setPlaybackBeat]=useState(0);
   const [playing,setPlaying]=useState(false);
@@ -102,7 +101,6 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     setPlaying(false);
     setCountingIn(false);
     setCountInBeat(null);
-    setActiveEventIndex(null);
     setPlaybackBeat(0);
     playbackBeatRef.current=0;
     practiceListeningRef.current=false;
@@ -376,8 +374,6 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
         if(session!==playSessionRef.current||audio.paused||audio.ended)return;
         const beat=Math.max(0,(now-playbackStartedAt)*tempo/60000);
         playbackBeatRef.current=beat;
-        const active=placements.find(({event,startBeat})=>beat>=startBeat&&beat<startBeat+easyComposerDurationBeats(event.duration));
-        setActiveEventIndex(active?.index??null);
         setPlaybackBeat(beat);
         animationFrameRef.current=window.requestAnimationFrame(updateActiveEvent);
       };
@@ -396,7 +392,6 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
       setPlaying(false);
       setCountingIn(false);
       setCountInBeat(null);
-      setActiveEventIndex(null);
       setPlaybackBeat(0);
       playbackBeatRef.current=0;
       practiceListeningRef.current=false;
@@ -479,7 +474,6 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     accidental={accidental}
     duration={duration}
     selectedEventIndex={selectedEventIndex}
-    activeEventIndex={activeEventIndex}
     noteResults={noteResults}
     playbackBeat={playbackBeat}
     performanceMode={performanceMode}

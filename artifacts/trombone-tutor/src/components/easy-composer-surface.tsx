@@ -26,7 +26,6 @@ type EasyComposerSurfaceProps = {
   accidental: EasyComposerAccidental;
   duration: EasyComposerDuration;
   selectedEventIndex: number | null;
-  activeEventIndex: number | null;
   noteResults: Record<number, "correct" | "wrong">;
   playbackBeat: number;
   performanceMode: boolean;
@@ -81,7 +80,7 @@ function yForPitch(pitch: number, clef: ComposerClef) {
 
 export function EasyComposerSurface({
   events, clef, meter, tempo, instrument, pitchIndex, octaveShift, accidental, duration, selectedEventIndex,
-  activeEventIndex, noteResults, playbackBeat, performanceMode, countingIn, countInBeat, feedback, micIssue, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
+  noteResults, playbackBeat, performanceMode, countingIn, countInBeat, feedback, micIssue, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
   onAccidentalChange, onDurationChange, onMeterChange, onTempoChange, onAddNote,
   onInstrumentChange, onNewNote, onSelectEvent, onRemoveSelected, onRemoveLast, onPlay, onPerformancePlay, onExitPerformance,
 }: EasyComposerSurfaceProps) {
@@ -111,6 +110,15 @@ export function EasyComposerSurface({
     : BEAT_WIDTH;
   const scoreWidth = FIRST_BEAT_X + measureCount * meter * beatWidth + 8;
   const playheadX = FIRST_BEAT_X + playbackBeat * beatWidth;
+  // Match Tone Trainer's clef baselines, scaled from its 68px glyph to this 55px glyph.
+  const toneTrainerClefSize = 68;
+  const composerClefSize = 55;
+  const clefTouchLineY = clef === "bass"
+    ? STAFF_TOP + 2 * STAFF_STEP_PX
+    : STAFF_BOTTOM - 2 * STAFF_STEP_PX;
+  const clefY = clef === "bass"
+    ? clefTouchLineY + 6 * composerClefSize / toneTrainerClefSize
+    : clefTouchLineY - 12 * composerClefSize / toneTrainerClefSize;
   const eighthBeams = useMemo(() => {
     const directions = new Map<number, boolean>();
     const groups = easyComposerEighthBeamPairs(placements, meter).map(([firstIndex, secondIndex]) => {
@@ -305,8 +313,8 @@ export function EasyComposerSurface({
               })}
               <text
                 x="28"
-                y={clef === "bass" ? STAFF_TOP + 2 * STAFF_STEP_PX : STAFF_BOTTOM - 2 * STAFF_STEP_PX}
-                dominantBaseline="middle"
+                y={clefY}
+                dominantBaseline="central"
                 className="easy-composer__clef"
                 aria-hidden="true"
                 data-staff-anchor={clef === "bass" ? "F3" : "G4"}
@@ -332,8 +340,7 @@ export function EasyComposerSurface({
               {placements.map(({ event, index, startBeat }) => {
                 const x = FIRST_BEAT_X + (startBeat + BEATS[event.duration] / 2) * beatWidth;
                 const y = yForPitch(event.pitch, clef);
-                const selected = selectedEventIndex === index;
-                const active = activeEventIndex === index;
+                const selected = !playing && selectedEventIndex === index;
                 const stemUp = eighthBeams.directions.get(index) ?? y > STAFF_MIDDLE;
                 const stemX = stemUp ? x + 8 : x - 8;
                 const stemEndY = y + (stemUp ? -36 : 36);
@@ -347,7 +354,7 @@ export function EasyComposerSurface({
                 return (
                   <g
                     key={index}
-                    className={`easy-composer__note${selected ? " selected" : ""}${active ? " playing" : ""}`}
+                    className={`easy-composer__note${selected ? " selected" : ""}`}
                     role={performanceMode ? undefined : "button"}
                     tabIndex={performanceMode ? -1 : 0}
                     aria-label={`${tr(t, "slot", { number: index + 1 })}, ${noteName(event.pitch, event.accidental)}, ${tr(t, event.accidental ?? "natural")}, ${tr(t, event.duration)}${result ? `, ${tr(t, result === "correct" ? "echoInTune" : "echoWrongNote")}` : ""}`}
@@ -366,7 +373,7 @@ export function EasyComposerSurface({
                       }}
                   >
                     {ledgerYs.map((ledgerY, i) => <line key={i} className="easy-composer__ledger" x1={x - 14} y1={ledgerY} x2={x + 14} y2={ledgerY} />)}
-                    <text x={x} y={Math.max(19, y - 14)} textAnchor="middle" className="easy-composer__note-label">{noteName(event.pitch, event.accidental)}</text>
+                    {!playing && <text x={x} y={Math.max(19, y - 14)} textAnchor="middle" className="easy-composer__note-label">{noteName(event.pitch, event.accidental)}</text>}
                     {result && <text
                       x={x}
                       y="43"
@@ -404,7 +411,6 @@ export function EasyComposerSurface({
                 />
               ))}
               {performanceMode && playing && <g className="easy-composer__playhead" aria-hidden="true" pointerEvents="none" data-testid="easy-composer-playhead">
-                <line x1={playheadX} y1="48" x2={playheadX} y2="188" className="easy-composer__playhead-halo" />
                 <line x1={playheadX} y1="48" x2={playheadX} y2="188" className="easy-composer__playhead-line" />
                 <path d={`M ${playheadX - 6} 48 L ${playheadX + 6} 48 L ${playheadX} 57 Z`} className="easy-composer__playhead-tip" />
               </g>}

@@ -125,7 +125,7 @@
 .easy-composer__score-track { display: block; height: 210px; max-width: none; overflow: visible; margin-inline: auto; }
 .easy-composer__staff-line { stroke: var(--ec-line); stroke-width: 1.7; }
 .easy-composer__barline { stroke: #78968a; stroke-width: 2.2; }
-.easy-composer__clef { fill: #3a6d5d; font: 55px "Noto Music", "Segoe UI Symbol", serif; }
+.easy-composer__clef { fill: #3a6d5d; font: 55px serif; }
 .easy-composer__time { fill: #365955; font: 900 20px "Nunito", sans-serif; }
 .easy-composer__measure-label { fill: #9aa99f; font: 800 9px "IBM Plex Mono", monospace; letter-spacing: .08em; }
 .easy-composer__note { cursor: pointer; transition: transform .14s ease, opacity .14s ease; transform-box: fill-box; transform-origin: center; }
@@ -134,9 +134,8 @@
 .easy-composer__note-result { font: 900 18px/1 "Nunito", "Segoe UI Symbol", sans-serif; paint-order: stroke; stroke: #fffdf4; stroke-linejoin: round; stroke-width: 3px; }
 .easy-composer__note-result--correct { fill: #24a568; }
 .easy-composer__note-result--wrong { fill: #dc5d57; }
-.easy-composer__playhead-halo { stroke: #fff; stroke-width: 6; stroke-linecap: round; opacity: .58; }
-.easy-composer__playhead-line { stroke: #fff; stroke-width: 2.5; stroke-linecap: round; opacity: .76; }
-.easy-composer__playhead-tip { fill: #fff; opacity: .76; }
+.easy-composer__playhead-line { stroke: #26745d; stroke-width: 2.5; stroke-linecap: round; }
+.easy-composer__playhead-tip { fill: #26745d; }
 .easy-composer__note-head { stroke: #26745d; stroke-width: 2.3; }
 .easy-composer__note-head--filled { fill: #26745d; }
 .easy-composer__note-head--open { fill: var(--ec-paper); }
@@ -148,9 +147,6 @@
 .easy-composer__accidental { fill: #3b695b; font: 700 18px "Noto Music", "Segoe UI Symbol", serif; }
 .easy-composer__note.selected .easy-composer__note-head { stroke: #d26e4d; stroke-width: 3.5; }
 .easy-composer__note.selected .easy-composer__note-head--filled { fill: #d26e4d; }
-.easy-composer__note.playing .easy-composer__note-head { stroke: #d9a72e; stroke-width: 4; }
-.easy-composer__note.playing .easy-composer__note-head--filled { fill: #e9bb56; }
-.easy-composer__note.selected.playing .easy-composer__note-head { stroke: #b96e35; }
 .easy-composer__empty {
   position: absolute; left: 50%; bottom: 15px; z-index: 2; display: flex; align-items: center; gap: 10px;
   max-width: min(410px, calc(100% - 46px)); padding: 10px 14px; border: 1px dashed #b8d4c4;
