@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Music2, Play, Square, Trash2, RotateCcw, Timer, Music, X } from "lucide-react";
+import { Music2, Play, Square, Trash2, Undo2, RotateCcw, Timer, Music, X } from "lucide-react";
 import {
   easyComposerStaffStep,
+  easyComposerEighthBeamPairs,
   easyComposerTimeline,
   type ComposerClef,
   type EasyComposerAccidental,
@@ -59,6 +60,7 @@ const BEATS: Record<EasyComposerDuration, number> = { eighth: 0.5, quarter: 1, h
 const STAFF_TOP = 65;
 const STAFF_BOTTOM = 129;
 const STAFF_STEP_PX = (STAFF_BOTTOM - STAFF_TOP) / 8;
+const STAFF_MIDDLE = STAFF_TOP + 4 * STAFF_STEP_PX;
 const BEAT_WIDTH = 58;
 const FIRST_BEAT_X = 126;
 
@@ -77,8 +79,6 @@ function yForPitch(pitch: number, clef: ComposerClef) {
   return STAFF_BOTTOM - easyComposerStaffStep(pitch, clef) * STAFF_STEP_PX;
 }
 
-type ScorePlacement = { event: EasyComposerEvent; index: number; startBeat: number };
-
 export function EasyComposerSurface({
   events, clef, meter, tempo, instrument, pitchIndex, octaveShift, accidental, duration, selectedEventIndex,
   activeEventIndex, noteResults, playbackBeat, performanceMode, countingIn, countInBeat, feedback, micIssue, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
@@ -87,9 +87,7 @@ export function EasyComposerSurface({
 }: EasyComposerSurfaceProps) {
   const timeline = useMemo(() => easyComposerTimeline(events, meter), [events, meter]);
   const measureCount = Math.max(1, Math.ceil(timeline.totalBeats / meter));
-  const placements: ScorePlacement[] = timeline.placements.map(({ event, index, startBeat }) => ({
-    event, index, startBeat,
-  }));
+  const placements = timeline.placements;
   const scrollerRef = useRef<HTMLDivElement>(null);
   const performancePlayRef = useRef<HTMLButtonElement>(null);
   const performanceExitRef = useRef<HTMLButtonElement>(null);
@@ -113,6 +111,29 @@ export function EasyComposerSurface({
     : BEAT_WIDTH;
   const scoreWidth = FIRST_BEAT_X + measureCount * meter * beatWidth + 8;
   const playheadX = FIRST_BEAT_X + playbackBeat * beatWidth;
+  const eighthBeams = useMemo(() => {
+    const directions = new Map<number, boolean>();
+    const groups = easyComposerEighthBeamPairs(placements, meter).map(([firstIndex, secondIndex]) => {
+      const first = placements[firstIndex];
+      const second = placements[secondIndex];
+      const firstY = yForPitch(first.event.pitch, clef);
+      const secondY = yForPitch(second.event.pitch, clef);
+      const stemUp = (firstY + secondY) / 2 > STAFF_MIDDLE;
+      directions.set(firstIndex, stemUp);
+      directions.set(secondIndex, stemUp);
+      const firstX = FIRST_BEAT_X + (first.startBeat + 0.25) * beatWidth;
+      const secondX = FIRST_BEAT_X + (second.startBeat + 0.25) * beatWidth;
+      return {
+        firstIndex,
+        secondIndex,
+        x1: firstX + (stemUp ? 8 : -8),
+        y1: firstY + (stemUp ? -36 : 36),
+        x2: secondX + (stemUp ? 8 : -8),
+        y2: secondY + (stemUp ? -36 : 36),
+      };
+    });
+    return { groups, directions };
+  }, [placements, meter, clef, beatWidth]);
 
   useEffect(() => {
     if (events.length > previousLengthRef.current && scrollerRef.current) {
@@ -227,6 +248,17 @@ export function EasyComposerSurface({
               <small>{instrumentHint}</small>
             </label>
             <button
+              type="button"
+              className="easy-composer__score-undo"
+              aria-label={tr(t, "easyComposerRemoveLast")}
+              title={tr(t, "easyComposerRemoveLast")}
+              disabled={events.length === 0}
+              data-testid="easy-composer-remove-last"
+              onClick={onRemoveLast}
+            >
+              <Undo2 size={17} aria-hidden="true" />
+            </button>
+            <button
               ref={scorePlayRef}
               type="button"
               className="easy-composer__score-play"
@@ -271,7 +303,14 @@ export function EasyComposerSurface({
                 const y = STAFF_BOTTOM - step * STAFF_STEP_PX;
                 return <line key={step} className="easy-composer__staff-line" x1="12" y1={y} x2={scoreWidth - 7} y2={y} />;
               })}
-              <text x="28" y="112" className="easy-composer__clef" aria-hidden="true">{clef === "bass" ? "𝄢" : "𝄞"}</text>
+              <text
+                x="28"
+                y={clef === "bass" ? STAFF_TOP + 2 * STAFF_STEP_PX : STAFF_BOTTOM - 2 * STAFF_STEP_PX}
+                dominantBaseline="middle"
+                className="easy-composer__clef"
+                aria-hidden="true"
+                data-staff-anchor={clef === "bass" ? "F3" : "G4"}
+              >{clef === "bass" ? "𝄢" : "𝄞"}</text>
               <text x="91" y="91" textAnchor="middle" className="easy-composer__time">{meter}</text>
               <text x="91" y="113" textAnchor="middle" className="easy-composer__time">4</text>
               {Array.from({ length: measureCount }, (_, measureIndex) => {
@@ -295,7 +334,7 @@ export function EasyComposerSurface({
                 const y = yForPitch(event.pitch, clef);
                 const selected = selectedEventIndex === index;
                 const active = activeEventIndex === index;
-                const stemUp = y > STAFF_TOP + 4 * STAFF_STEP_PX;
+                const stemUp = eighthBeams.directions.get(index) ?? y > STAFF_MIDDLE;
                 const stemX = stemUp ? x + 8 : x - 8;
                 const stemEndY = y + (stemUp ? -36 : 36);
                 const outside = y > STAFF_BOTTOM
@@ -347,12 +386,23 @@ export function EasyComposerSurface({
                       className={`easy-composer__note-head${event.duration === "half" ? " easy-composer__note-head--open" : " easy-composer__note-head--filled"}`}
                     />
                     <line className="easy-composer__note-stem" x1={stemX} y1={y} x2={stemX} y2={stemEndY} />
-                    {event.duration === "eighth" && <path className="easy-composer__flag" d={stemUp
-                      ? `M ${stemX} ${stemEndY} C ${stemX + 16} ${stemEndY + 6}, ${stemX + 13} ${stemEndY + 16}, ${stemX + 3} ${stemEndY + 20} C ${stemX + 9} ${stemEndY + 12}, ${stemX + 7} ${stemEndY + 8}, ${stemX} ${stemEndY + 6}`
-                      : `M ${stemX} ${stemEndY} C ${stemX - 16} ${stemEndY - 6}, ${stemX - 13} ${stemEndY - 16}, ${stemX - 3} ${stemEndY - 20} C ${stemX - 9} ${stemEndY - 12}, ${stemX - 7} ${stemEndY - 8}, ${stemX} ${stemEndY - 6}`} />}
+                    {event.duration === "eighth" && !eighthBeams.directions.has(index) && <path className="easy-composer__flag" d={stemUp
+                      ? `M ${stemX} ${stemEndY} C ${stemX + 14} ${stemEndY + 5}, ${stemX + 17} ${stemEndY + 15}, ${stemX + 4} ${stemEndY + 23} C ${stemX + 10} ${stemEndY + 13}, ${stemX + 5} ${stemEndY + 8}, ${stemX} ${stemEndY + 7} Z`
+                      : `M ${stemX} ${stemEndY} C ${stemX + 14} ${stemEndY - 5}, ${stemX + 17} ${stemEndY - 15}, ${stemX + 4} ${stemEndY - 23} C ${stemX + 10} ${stemEndY - 13}, ${stemX + 5} ${stemEndY - 8}, ${stemX} ${stemEndY - 7} Z`} />}
                   </g>
                 );
               })}
+              {eighthBeams.groups.map(({ firstIndex, secondIndex, x1, y1, x2, y2 }) => (
+                <line
+                  key={`${firstIndex}-${secondIndex}`}
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  className="easy-composer__beam"
+                  data-testid={`easy-composer-beam-${firstIndex}-${secondIndex}`}
+                />
+              ))}
               {performanceMode && playing && <g className="easy-composer__playhead" aria-hidden="true" pointerEvents="none" data-testid="easy-composer-playhead">
                 <line x1={playheadX} y1="48" x2={playheadX} y2="188" className="easy-composer__playhead-halo" />
                 <line x1={playheadX} y1="48" x2={playheadX} y2="188" className="easy-composer__playhead-line" />
@@ -430,13 +480,9 @@ export function EasyComposerSurface({
             <section className="easy-composer__control-panel easy-composer__play-panel" aria-label={tr(t, "songSpeed")}>
               <label className="easy-composer__tempo-head" htmlFor="easy-composer-tempo"><span>{tr(t, "songSpeed")}</span><span className="easy-composer__tempo-value" data-testid="easy-composer-tempo-value">{tr(t, "beatsPerMinute", { tempo })}</span></label>
               <input id="easy-composer-tempo" className="easy-composer__range" type="range" min="60" max="140" step="1" value={tempo} aria-label={tr(t, "songSpeed")} data-testid="easy-composer-tempo" onChange={(event) => onTempoChange(Number(event.currentTarget.value))} />
-              <div className="easy-composer__action-row">
-                {isEditing ? (
+              {isEditing && <div className="easy-composer__action-row">
                   <button type="button" className="easy-composer__action easy-composer__action--remove" aria-label={tr(t, "removeSelected")} title={tr(t, "easyComposerUndo")} disabled={selectedEventIndex === null} data-testid="easy-composer-remove-selected" onClick={onRemoveSelected}><Trash2 size={16} /><span>{tr(t, "removeSelected")}</span></button>
-                ) : (
-                  <button type="button" className="easy-composer__action easy-composer__action--remove" aria-label={tr(t, "easyComposerRemoveLast")} disabled={events.length === 0} data-testid="easy-composer-remove-last" onClick={onRemoveLast}><Trash2 size={16} /><span>{tr(t, "easyComposerRemoveLast")}</span></button>
-                )}
-              </div>
+              </div>}
             </section>
           </div>
         </div>}

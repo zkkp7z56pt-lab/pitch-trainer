@@ -59,6 +59,14 @@
 .easy-composer__score-play[aria-pressed="true"] { border-color: #a75a3f; background: #c26e4f; }
 .easy-composer__score-play svg { display: block; }
 .easy-composer__score-play:focus-visible { outline: 3px solid rgba(215,168,61,.68); outline-offset: 2px; }
+.easy-composer__score-undo {
+  display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; margin-top: 13px;
+  border: 1px solid #d8e5db; border-radius: 12px; color: #536e65; background: #fff;
+  cursor: pointer; touch-action: manipulation;
+}
+.easy-composer__score-undo:hover:not(:disabled) { color: #286d56; background: #f1f8f1; }
+.easy-composer__score-undo:disabled { cursor: not-allowed; opacity: .42; }
+.easy-composer__score-undo:focus-visible { outline: 3px solid rgba(215,168,61,.68); outline-offset: 2px; }
 .easy-composer--performance {
   position: fixed; inset: 0; z-index: 12000; display: block; width: 100vw; max-width: none; height: 100dvh;
   margin: 0; padding: 0; overflow: hidden; background: var(--ec-paper);
@@ -132,7 +140,9 @@
 .easy-composer__note-head { stroke: #26745d; stroke-width: 2.3; }
 .easy-composer__note-head--filled { fill: #26745d; }
 .easy-composer__note-head--open { fill: var(--ec-paper); }
-.easy-composer__note-stem, .easy-composer__flag { fill: none; stroke: #26745d; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.easy-composer__note-stem { fill: none; stroke: #26745d; stroke-width: 2.4; stroke-linecap: round; }
+.easy-composer__flag { fill: #26745d; stroke: #26745d; stroke-width: .8; stroke-linejoin: round; }
+.easy-composer__beam { stroke: #26745d; stroke-width: 7; stroke-linecap: butt; }
 .easy-composer__ledger { stroke: #91aaa0; stroke-width: 1.6; }
 .easy-composer__note-label { fill: #54766a; font: 900 10px "Nunito", sans-serif; }
 .easy-composer__accidental { fill: #3b695b; font: 700 18px "Noto Music", "Segoe UI Symbol", serif; }
@@ -218,7 +228,7 @@
   .easy-composer__intro p { font-size: 11px; }
   .easy-composer__card { border-radius: 19px; }
   .easy-composer__section-heading { padding: 14px 14px 9px; }
-  .easy-composer__score-tools { width: 100%; }
+  .easy-composer__score-tools { width: 100%; gap: 6px; }
   .easy-composer__instrument { flex: 1; width: auto; max-width: 300px; }
   .easy-composer__staff-wrap { padding: 4px 10px 11px; }
   .easy-composer__score-track { height: 210px; }

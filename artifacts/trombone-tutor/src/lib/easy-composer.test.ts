@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
-import {canAddEasyComposerEvent,createEasyComposerWav,easyComposerAccidentalSemitones,easyComposerDurationBeats,easyComposerMidiOctave,easyComposerNaturalMidi,easyComposerPitchClassIndex,easyComposerStaffPitches,easyComposerStaffStep,easyComposerTimeline,type EasyComposerEvent} from './easy-composer.ts';
+import {canAddEasyComposerEvent,createEasyComposerWav,easyComposerAccidentalSemitones,easyComposerDurationBeats,easyComposerEighthBeamPairs,easyComposerMidiOctave,easyComposerNaturalMidi,easyComposerPitchClassIndex,easyComposerStaffPitches,easyComposerStaffStep,easyComposerTimeline,type EasyComposerEvent,type EasyComposerPlacement} from './easy-composer.ts';
 
 test('staff pitch options follow natural note steps from the correct clef line',()=>{
   const bass=easyComposerStaffPitches('bass');
@@ -18,6 +18,16 @@ test('rhythm choices map to eighth, quarter, and half-note beats',()=>{
   assert.equal(easyComposerDurationBeats('eighth'),0.5);
   assert.equal(easyComposerDurationBeats('quarter'),1);
   assert.equal(easyComposerDurationBeats('half'),2);
+});
+
+test('consecutive eighth notes beam in pairs but never across a barline',()=>{
+  const events:EasyComposerEvent[]=Array.from({length:4},(_,index)=>({pitch:60+index,duration:'eighth'}));
+  assert.deepEqual(easyComposerEighthBeamPairs(easyComposerTimeline(events,4).placements,4),[[0,1],[2,3]]);
+  const acrossBar:EasyComposerPlacement[]=[
+    {event:{pitch:60,duration:'eighth'},index:5,startBeat:1.5},
+    {event:{pitch:62,duration:'eighth'},index:6,startBeat:2},
+  ];
+  assert.deepEqual(easyComposerEighthBeamPairs(acrossBar,2),[]);
 });
 
 test('pitch buttons map note names and octaves to natural MIDI pitches',()=>{
