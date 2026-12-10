@@ -144,6 +144,7 @@
 .easy-composer__beam { stroke: #26745d; stroke-width: 7; stroke-linecap: butt; }
 .easy-composer__ledger { stroke: #91aaa0; stroke-width: 1.6; }
 .easy-composer__note-label { fill: #54766a; font: 900 10px "Nunito", sans-serif; }
+.easy-composer__duration-marker { fill: #8fb69d; }
 .easy-composer__accidental { fill: #3b695b; font: 700 18px "Noto Music", "Segoe UI Symbol", serif; }
 .easy-composer__note.selected .easy-composer__note-head { stroke: #d26e4d; stroke-width: 3.5; }
 .easy-composer__note.selected .easy-composer__note-head--filled { fill: #d26e4d; }
