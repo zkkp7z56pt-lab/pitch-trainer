@@ -339,8 +339,6 @@ export function EasyComposerSurface({
               })}
               {placements.map(({ event, index, startBeat }) => {
                 const x = FIRST_BEAT_X + (startBeat + BEATS[event.duration] / 2) * beatWidth;
-                const durationStartX = FIRST_BEAT_X + startBeat * beatWidth;
-                const durationWidth = BEATS[event.duration] * beatWidth;
                 const y = yForPitch(event.pitch, clef);
                 const selected = !playing && selectedEventIndex === index;
                 const stemUp = eighthBeams.directions.get(index) ?? y > STAFF_MIDDLE;
@@ -386,17 +384,6 @@ export function EasyComposerSurface({
                       data-testid={`easy-composer-note-result-${index}`}
                     >{result === "correct" ? "✓" : "×"}</text>}
                     {event.accidental && event.accidental !== "natural" && <text x={x - 17} y={y + 5} textAnchor="middle" className="easy-composer__accidental">{event.accidental === "sharp" ? "♯" : "♭"}</text>}
-                    <rect
-                      x={durationStartX + 3}
-                      y="153"
-                      width={Math.max(8, durationWidth - 6)}
-                      height="6"
-                      rx="3"
-                      className="easy-composer__duration-marker"
-                      aria-hidden="true"
-                      data-testid={`easy-composer-duration-marker-${index}`}
-                      data-duration={event.duration}
-                    />
                     <ellipse
                       cx={x}
                       cy={y}
