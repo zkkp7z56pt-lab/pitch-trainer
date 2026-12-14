@@ -162,7 +162,7 @@ export function EasyComposerSurface({
   const pitchValue = (clef === "bass" ? 48 : 60) + SEMITONES[pitchIndex] + octaveShift * 12;
   const instrumentHint = instrument === "trombone" || instrument === "voice"
     ? tr(t, "soundsAsWritten")
-    : tr(t, instrument === "trumpet" ? "trumpetSoundsLower" : instrument === "euphonium" ? "euphoniumSoundsLower" : "hornSoundsLower");
+    : tr(t, instrument === "voiceMale" ? "voiceSoundsOctaveLower" : instrument === "trumpet" ? "trumpetSoundsLower" : instrument === "euphonium" ? "euphoniumSoundsLower" : "hornSoundsLower");
   const feedbackLabel = micIssue === "denied"
     ? tr(t, "echoPermissionDenied")
     : micIssue === "unsupported"
@@ -252,6 +252,7 @@ export function EasyComposerSurface({
                 <option value="euphonium">{tr(t, "euphoniumBbTreble")}</option>
                 <option value="horn">{tr(t, "frenchHornTreble")}</option>
                 <option value="voice">{tr(t, "voiceInC")}</option>
+                <option value="voiceMale">{tr(t, "maleVoiceInC")}</option>
               </select>
               <small>{instrumentHint}</small>
             </label>
