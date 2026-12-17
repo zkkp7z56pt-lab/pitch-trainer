@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
-import {canAddEasyComposerEvent,createEasyComposerWav,easyComposerAccidentalSemitones,easyComposerDurationBeats,easyComposerEighthBeamPairs,easyComposerMidiOctave,easyComposerNaturalMidi,easyComposerPitchClassIndex,easyComposerStaffPitches,easyComposerStaffStep,easyComposerTimeline,type EasyComposerEvent,type EasyComposerPlacement} from './easy-composer.ts';
+import {canAddEasyComposerEvent,createEasyComposerWav,easyComposerAccidentalSemitones,easyComposerDurationBeats,easyComposerEighthBeamPairs,easyComposerMidiOctave,easyComposerNaturalMidi,easyComposerPitchClassIndex,easyComposerPlayheadBeat,easyComposerStaffPitches,easyComposerStaffStep,easyComposerTimeline,type EasyComposerEvent,type EasyComposerPlacement} from './easy-composer.ts';
 
 test('staff pitch options follow natural note steps from the correct clef line',()=>{
   const bass=easyComposerStaffPitches('bass');
@@ -71,6 +71,18 @@ test('melody timing leaves the displayed measure gap before a note that does not
   assert.equal(timeline.totalBeats,5);
   const wav=createEasyComposerWav(events,120,440,'voice',3);
   assert.equal(wav.size,44+(55_125*2));
+});
+
+test('playback line reaches each note head on its onset and moves smoothly between them',()=>{
+  const placements=easyComposerTimeline([
+    {pitch:60,duration:'quarter'},
+    {pitch:62,duration:'half'},
+    {pitch:64,duration:'quarter'},
+  ],3).placements;
+  assert.equal(easyComposerPlayheadBeat(placements,0),0.5);
+  assert.equal(easyComposerPlayheadBeat(placements,1),2);
+  assert.equal(easyComposerPlayheadBeat(placements,3),3.5);
+  assert.equal(easyComposerPlayheadBeat(placements,4),4);
 });
 
 test('easy playback audio follows note lengths without a click-count-in',()=>{

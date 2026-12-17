@@ -72,6 +72,27 @@ export function easyComposerTimeline(events:EasyComposerEvent[],meter:EasyCompos
   return {placements,totalBeats:cursor};
 }
 
+export function easyComposerPlayheadBeat(placements:EasyComposerPlacement[],playbackBeat:number) {
+  if(placements.length===0)return Math.max(0,playbackBeat);
+  const beat=Math.max(0,playbackBeat);
+  for(let index=0;index<placements.length;index++){
+    const current=placements[index];
+    const next=placements[index+1];
+    const duration=easyComposerDurationBeats(current.event.duration);
+    const segmentEnd=next?.startBeat??current.startBeat+duration;
+    if(beat>segmentEnd&&next)continue;
+    const currentCenter=current.startBeat+duration/2;
+    const targetCenter=next
+      ? next.startBeat+easyComposerDurationBeats(next.event.duration)/2
+      : current.startBeat+duration;
+    const span=segmentEnd-current.startBeat;
+    const progress=span>0?Math.max(0,Math.min(1,(beat-current.startBeat)/span)):1;
+    return currentCenter+(targetCenter-currentCenter)*progress;
+  }
+  const last=placements[placements.length-1];
+  return last.startBeat+easyComposerDurationBeats(last.event.duration);
+}
+
 export function easyComposerEighthBeamPairs(placements:EasyComposerPlacement[],meter:EasyComposerMeter):[number,number][] {
   const pairs:[number,number][]=[];
   for(let position=0;position<placements.length-1;){
