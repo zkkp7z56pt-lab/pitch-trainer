@@ -136,6 +136,10 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     if(selectedEventIndex===null)return;
     if(playing)stopPlayback();
     const next=events.map((event,index)=>index===selectedEventIndex?{...event,...updates}:event);
+    if(next.some(event=>easyComposerDurationBeats(event.duration)>meter)){
+      notify(t('easyComposerRhythmDoesNotFitMeter'));
+      return;
+    }
     if(easyComposerTotalBeats(next,meter)>meter*EASY_COMPOSER_MAX_BARS){
       notify(t('easyComposerFull'));
       return;
@@ -176,6 +180,10 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     const noteToAdd=selectedEvent
       ? {pitch:selectedEvent.pitch,duration:selectedEvent.duration,accidental:selectedEvent.accidental??'natural'}
       : {pitch:easyComposerNaturalMidi(draftPitchIndex,baseOctave+draftOctaveShift),duration:selectedDuration,accidental:draftAccidental};
+    if(easyComposerDurationBeats(noteToAdd.duration)>meter){
+      notify(t('easyComposerRhythmDoesNotFitMeter'));
+      return;
+    }
     if(!canAddEasyComposerEvent(events,noteToAdd.duration,meter,EASY_COMPOSER_MAX_BARS)){
       notify(t('easyComposerFull'));
       return;
@@ -193,10 +201,15 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
 
   const selectMeter=(next:EasyComposerMeter)=>{
     if(playing)stopPlayback();
+    if(events.some(event=>easyComposerDurationBeats(event.duration)>next)){
+      notify(t('easyComposerRhythmDoesNotFitMeter'));
+      return;
+    }
     if(easyComposerTotalBeats(events,next)>next*EASY_COMPOSER_MAX_BARS){
       notify(t('easyComposerFull'));
       return;
     }
+    if(next===2&&selectedDuration==='dottedHalf'&&selectedEventIndex===null)setSelectedDuration('quarter');
     clearNoteResults();
     setMeter(next);
   };

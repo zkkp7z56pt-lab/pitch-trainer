@@ -140,6 +140,7 @@
 .easy-composer__note-head--filled { fill: #26745d; }
 .easy-composer__note-head--open { fill: var(--ec-paper); }
 .easy-composer__note-stem { fill: none; stroke: #26745d; stroke-width: 2.4; stroke-linecap: round; }
+.easy-composer__note-dot { fill: #26745d; }
 .easy-composer__flag { fill: #26745d; stroke: #26745d; stroke-width: .8; stroke-linejoin: round; }
 .easy-composer__beam { stroke: #26745d; stroke-width: 7; stroke-linecap: butt; }
 .easy-composer__ledger { stroke: #91aaa0; stroke-width: 1.6; }
@@ -191,7 +192,7 @@
 .easy-composer__choice:hover, .easy-composer__pitch-choice:hover { transform: translateY(-1px); border-color: #9fc7ae; }
 .easy-composer__choice[aria-pressed="true"], .easy-composer__pitch-choice[aria-pressed="true"] { border-color: #34795f; color: #fff; background: #34795f; }
 .easy-composer__accidentals .easy-composer__pitch-choice span { font: 800 24px/1 "Noto Music", "Segoe UI Symbol", serif; }
-.easy-composer__rhythm-symbol { font: 23px/1 "Noto Music", "Segoe UI Symbol", serif; }
+.easy-composer__rhythm-symbol { display: block; width: 34px; height: 30px; flex: 0 0 auto; overflow: visible; }
 .easy-composer__meter-choice { font-size: 14px; }
 .easy-composer__side-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .easy-composer__side-controls .easy-composer__control-panel:first-child { grid-column: 1 / -1; }

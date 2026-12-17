@@ -55,7 +55,7 @@ type EasyComposerSurfaceProps = {
 
 const PITCHES = ["Do", "Re", "Mi", "Fa", "Sol", "La", "Si"];
 const SEMITONES = [0, 2, 4, 5, 7, 9, 11];
-const BEATS: Record<EasyComposerDuration, number> = { eighth: 0.5, quarter: 1, half: 2 };
+const BEATS: Record<EasyComposerDuration, number> = { eighth: 0.5, quarter: 1, half: 2, dottedHalf: 3 };
 const STAFF_TOP = 65;
 const STAFF_BOTTOM = 129;
 const STAFF_STEP_PX = (STAFF_BOTTOM - STAFF_TOP) / 8;
@@ -65,6 +65,29 @@ const FIRST_BEAT_X = 126;
 
 function tr(t: Translate, key: string, values?: Record<string, string | number>) {
   return t(key as Parameters<Translate>[0], values);
+}
+
+function RhythmSymbol({ duration }: { duration: EasyComposerDuration }) {
+  const open = duration === "half" || duration === "dottedHalf";
+  return (
+    <svg viewBox="0 0 42 32" className="easy-composer__rhythm-symbol" aria-hidden="true" focusable="false">
+      <ellipse
+        cx="14"
+        cy="21"
+        rx="7"
+        ry="5"
+        transform="rotate(-18 14 21)"
+        fill={open ? "var(--ec-paper)" : "currentColor"}
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <line x1="20.5" y1="20" x2="20.5" y2="3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      {duration === "eighth" && (
+        <path d="M20.5 3 C30 5 31 13 22 17 C27 12 25 8 20.5 7" fill="currentColor" />
+      )}
+      {duration === "dottedHalf" && <circle cx="30" cy="19" r="2" fill="currentColor" />}
+    </svg>
+  );
 }
 
 function noteName(pitch: number, accidental?: EasyComposerAccidental) {
@@ -391,8 +414,9 @@ export function EasyComposerSurface({
                       rx="9.5"
                       ry="6.5"
                       transform={`rotate(-18 ${x} ${y})`}
-                      className={`easy-composer__note-head${event.duration === "half" ? " easy-composer__note-head--open" : " easy-composer__note-head--filled"}`}
+                      className={`easy-composer__note-head${event.duration === "half" || event.duration === "dottedHalf" ? " easy-composer__note-head--open" : " easy-composer__note-head--filled"}`}
                     />
+                    {event.duration === "dottedHalf" && <circle cx={x + 16} cy={y - 2} r="2.2" className="easy-composer__note-dot" />}
                     <line className="easy-composer__note-stem" x1={stemX} y1={y} x2={stemX} y2={stemEndY} />
                     {event.duration === "eighth" && !eighthBeams.directions.has(index) && <path className="easy-composer__flag" d={stemUp
                       ? `M ${stemX} ${stemEndY} C ${stemX + 14} ${stemEndY + 5}, ${stemX + 17} ${stemEndY + 15}, ${stemX + 4} ${stemEndY + 23} C ${stemX + 10} ${stemEndY + 13}, ${stemX + 5} ${stemEndY + 8}, ${stemX} ${stemEndY + 7} Z`
@@ -457,9 +481,10 @@ export function EasyComposerSurface({
             <section className="easy-composer__control-panel" aria-label={tr(t, "easyComposerChooseRhythm")}>
               <h2 className="easy-composer__control-title"><Music size={17} />{tr(t, "easyComposerChooseRhythm")}</h2>
               <div className="easy-composer__duration-row" role="group" aria-label={tr(t, "easyComposerChooseRhythm")}>
-                {(["eighth", "quarter", "half"] as EasyComposerDuration[]).map((value) => (
+                {(["eighth", "quarter", "half", "dottedHalf"] as EasyComposerDuration[]).map((value) => (
                   <button key={value} type="button" className="easy-composer__choice" aria-label={tr(t, value)} aria-pressed={duration === value} data-testid={`easy-composer-duration-${value}`} onClick={() => onDurationChange(value)}>
-                    <span className="easy-composer__rhythm-symbol" aria-hidden="true">{value === "eighth" ? "♪" : value === "quarter" ? "♩" : "𝅗𝅥"}</span><span>{tr(t, value)}</span>
+                    <RhythmSymbol duration={value} />
+                    <span>{tr(t, value)}</span>
                   </button>
                 ))}
               </div>

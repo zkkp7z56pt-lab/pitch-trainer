@@ -1,6 +1,6 @@
 import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from './instrument-pitch.ts';
 
-export type EasyComposerDuration='eighth'|'quarter'|'half';
+export type EasyComposerDuration='eighth'|'quarter'|'half'|'dottedHalf';
 export type EasyComposerMeter=2|3|4;
 export type EasyComposerAccidental='natural'|'sharp'|'flat';
 export type EasyComposerOctaveShift=-1|0|1;
@@ -12,7 +12,7 @@ const NATURAL_SEMITONES=[0,2,4,5,7,9,11];
 export const EASY_COMPOSER_MAX_BARS=8;
 
 export function easyComposerDurationBeats(duration:EasyComposerDuration) {
-  return duration==='half'?2:duration==='eighth'?.5:1;
+  return duration==='dottedHalf'?3:duration==='half'?2:duration==='eighth'?.5:1;
 }
 
 export function easyComposerStaffPitches(clef:ComposerClef) {
@@ -94,7 +94,8 @@ export function easyComposerTotalBeats(events:EasyComposerEvent[],meter?:EasyCom
 }
 
 export function canAddEasyComposerEvent(events:EasyComposerEvent[],duration:EasyComposerDuration,meter:EasyComposerMeter,maxBars=EASY_COMPOSER_MAX_BARS) {
-  return easyComposerTimeline([...events,{pitch:0,duration}],meter).totalBeats<=meter*maxBars;
+  return easyComposerDurationBeats(duration)<=meter
+    && easyComposerTimeline([...events,{pitch:0,duration}],meter).totalBeats<=meter*maxBars;
 }
 
 export function createEasyComposerWav(events:EasyComposerEvent[],tempo:number,referenceA4:number,instrument:InstrumentMode,meter:EasyComposerMeter=4) {

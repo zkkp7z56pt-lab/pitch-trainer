@@ -14,10 +14,14 @@ test('staff pitch options follow natural note steps from the correct clef line',
   assert.ok([...bass,...treble].every(pitch=>[0,2,4,5,7,9,11].includes(pitch%12)));
 });
 
-test('rhythm choices map to eighth, quarter, and half-note beats',()=>{
+test('rhythm choices map to eighth, quarter, half, and dotted-half beats',()=>{
   assert.equal(easyComposerDurationBeats('eighth'),0.5);
   assert.equal(easyComposerDurationBeats('quarter'),1);
   assert.equal(easyComposerDurationBeats('half'),2);
+  assert.equal(easyComposerDurationBeats('dottedHalf'),3);
+  assert.equal(canAddEasyComposerEvent([],'dottedHalf',2),false);
+  assert.equal(canAddEasyComposerEvent([],'dottedHalf',3),true);
+  assert.equal(canAddEasyComposerEvent([],'dottedHalf',4),true);
 });
 
 test('consecutive eighth notes beam in pairs but never across a barline',()=>{
@@ -75,6 +79,14 @@ test('easy playback audio follows note lengths without a click-count-in',()=>{
   ],120,440,'voice');
   assert.equal(blob.type,'audio/wav');
   assert.equal(blob.size,44+(38_588*2));
+});
+
+test('dotted-half playback lasts three beats and fits inside a three-beat bar',()=>{
+  const events:EasyComposerEvent[]=[{pitch:64,duration:'dottedHalf'}];
+  assert.deepEqual(easyComposerTimeline(events,3).placements.map(({startBeat})=>startBeat),[0]);
+  assert.equal(easyComposerTimeline(events,3).totalBeats,3);
+  const wav=createEasyComposerWav(events,120,440,'voice',3);
+  assert.equal(wav.size,44+(33_075*2));
 });
 
 test('sharp and flat choices change the playback pitch',async()=>{
