@@ -184,7 +184,15 @@
 .easy-composer__solfege:disabled, .easy-composer__pitch-choice:disabled { cursor: not-allowed; opacity: .45; }
 .easy-composer__pitch-setting { display: grid; gap: 5px; margin-top: 12px; }
 .easy-composer__setting-label { color: #59736a; font-size: 10px; font-weight: 900; }
-.easy-composer__duration-row, .easy-composer__meter-row, .easy-composer__pitch-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.easy-composer__duration-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.easy-composer__meter-row, .easy-composer__pitch-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.easy-composer__duration-row .easy-composer__choice {
+  width: 100%; min-height: 50px; flex: initial; justify-content: flex-start; gap: 8px; padding: 7px 10px;
+}
+.easy-composer__duration-row .easy-composer__choice > span:last-child {
+  min-width: 0; text-align: left; line-height: 1.2;
+}
+.easy-composer__duration-row .easy-composer__choice:last-child { grid-column: 1 / -1; }
 .easy-composer__choice, .easy-composer__pitch-choice {
   display: inline-flex; min-width: 0; min-height: 42px; flex: 1; align-items: center; justify-content: center; gap: 6px;
   padding: 6px 9px; border: 1px solid #d7e3d9; border-bottom-width: 3px; border-radius: 12px;
@@ -237,16 +245,15 @@
   .easy-composer__action-row { grid-template-columns: 1fr; }
   .easy-composer__control-panel { padding: 12px; }
 }
+@media (max-width: 900px) {
+  .easy-composer__controls { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 420px) {
   .easy-composer__solfege-row { gap: 4px; }
   .easy-composer__solfege { min-height: 45px; font-size: 13px; }
   .easy-composer__pitch-choice { padding-inline: 5px; font-size: 9px; }
-  .easy-composer__duration-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .easy-composer__duration-row .easy-composer__choice {
     width: 100%; min-height: 50px; flex: initial; justify-content: flex-start; gap: 8px; padding: 7px 10px;
-  }
-  .easy-composer__duration-row .easy-composer__choice > span:last-child {
-    min-width: 0; text-align: left; line-height: 1.2;
   }
   .easy-composer__duration-row .easy-composer__rhythm-symbol { width: 36px; }
   .easy-composer__action { font-size: 9px; padding-inline: 6px; }
