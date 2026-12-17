@@ -1,6 +1,6 @@
 import {frequencyForMidi,toSoundingMidi,type InstrumentMode} from './instrument-pitch.ts';
 
-export type EasyComposerDuration='eighth'|'quarter'|'half'|'dottedHalf';
+export type EasyComposerDuration='eighth'|'quarter'|'half'|'dottedHalf'|'quarterRest';
 export type EasyComposerMeter=2|3|4;
 export type EasyComposerAccidental='natural'|'sharp'|'flat';
 export type EasyComposerOctaveShift=-1|0|1;
@@ -115,6 +115,7 @@ export function createEasyComposerWav(events:EasyComposerEvent[],tempo:number,re
   view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
   writeText(36,'data');view.setUint32(40,totalFrames*2,true);
   placements.forEach(({event,startBeat})=>{
+    if(event.duration==='quarterRest')return;
     const frameOffset=Math.round(beatFrames*startBeat);
     const eventFrames=Math.round(beatFrames*easyComposerDurationBeats(event.duration));
     const alteredPitch=event.pitch+easyComposerAccidentalSemitones(event.accidental);

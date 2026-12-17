@@ -62,6 +62,7 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     : draftOctaveShift;
   const accidental=selectedEvent?.accidental??draftAccidental;
   const duration=selectedEvent?.duration??selectedDuration;
+  const isRest=duration==='quarterRest';
   const clearNoteResults=()=>{
     noteResultsRef.current={};
     setNoteResults({});
@@ -194,7 +195,7 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
       setDraftPitchIndex(easyComposerPitchClassIndex(selectedEvent.pitch));
       setDraftOctaveShift(Math.max(-1,Math.min(1,easyComposerMidiOctave(selectedEvent.pitch)-baseOctave)) as EasyComposerOctaveShift);
       setDraftAccidental(selectedEvent.accidental??'natural');
-      setSelectedDuration(selectedEvent.duration);
+      setSelectedDuration(selectedEvent.duration==='quarterRest'?'quarter':selectedEvent.duration);
       setSelectedEventIndex(null);
     }
   };
@@ -265,7 +266,14 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
             smoothedCents=null;
           }
           let nextFeedback:'waiting'|'correct'|'wrong'='waiting';
-          if(practiceListeningRef.current&&frequency>35&&frequency<1200&&active){
+          if(practiceListeningRef.current&&active?.event.duration==='quarterRest'&&beat-active.startBeat>=.12*tempo/60){
+            nextFeedback=frequency<=35||frequency>=1200?'correct':'wrong';
+            if(noteResultsRef.current[active.index]!==nextFeedback){
+              const results={...noteResultsRef.current,[active.index]:nextFeedback};
+              noteResultsRef.current=results;
+              setNoteResults(results);
+            }
+          }else if(practiceListeningRef.current&&frequency>35&&frequency<1200&&active){
             const accidentalShift=active.event.accidental==='sharp'?1:active.event.accidental==='flat'?-1:0;
             const expectedFrequency=frequencyForMidi(toSoundingMidi(active.event.pitch+accidentalShift,selectedInstrument),referenceA4Ref.current);
             const cents=1200*Math.log2(frequency/expectedFrequency);
@@ -313,7 +321,7 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
       setDraftPitchIndex(easyComposerPitchClassIndex(selectedEvent.pitch));
       setDraftOctaveShift(Math.max(-1,Math.min(1,easyComposerMidiOctave(selectedEvent.pitch)-baseOctave)) as EasyComposerOctaveShift);
       setDraftAccidental(selectedEvent.accidental??'natural');
-      setSelectedDuration(selectedEvent.duration);
+      setSelectedDuration(selectedEvent.duration==='quarterRest'?'quarter':selectedEvent.duration);
     }
     setSelectedEventIndex(null);
   };
@@ -486,6 +494,7 @@ export default function EasyComposerMode({referenceA4,instrument,setInstrument,t
     octaveShift={octaveShift}
     accidental={accidental}
     duration={duration}
+    isRest={isRest}
     selectedEventIndex={selectedEventIndex}
     noteResults={noteResults}
     playbackBeat={playbackBeat}

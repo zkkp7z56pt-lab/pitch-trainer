@@ -25,6 +25,7 @@ type EasyComposerSurfaceProps = {
   octaveShift: EasyComposerOctaveShift;
   accidental: EasyComposerAccidental;
   duration: EasyComposerDuration;
+  isRest: boolean;
   selectedEventIndex: number | null;
   noteResults: Record<number, "correct" | "wrong">;
   playbackBeat: number;
@@ -55,7 +56,7 @@ type EasyComposerSurfaceProps = {
 
 const PITCHES = ["Do", "Re", "Mi", "Fa", "Sol", "La", "Si"];
 const SEMITONES = [0, 2, 4, 5, 7, 9, 11];
-const BEATS: Record<EasyComposerDuration, number> = { eighth: 0.5, quarter: 1, half: 2, dottedHalf: 3 };
+const BEATS: Record<EasyComposerDuration, number> = { eighth: 0.5, quarter: 1, half: 2, dottedHalf: 3, quarterRest: 1 };
 const STAFF_TOP = 65;
 const STAFF_BOTTOM = 129;
 const STAFF_STEP_PX = (STAFF_BOTTOM - STAFF_TOP) / 8;
@@ -68,6 +69,13 @@ function tr(t: Translate, key: string, values?: Record<string, string | number>)
 }
 
 function RhythmSymbol({ duration }: { duration: EasyComposerDuration }) {
+  if (duration === "quarterRest") {
+    return (
+      <svg viewBox="0 0 42 32" className="easy-composer__rhythm-symbol" aria-hidden="true" focusable="false">
+        <path d="M28 3 L19 10 L26 15 L18 21 L25 25 C29 28 25 31 21 30" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
   const open = duration === "half" || duration === "dottedHalf";
   return (
     <svg viewBox="0 0 42 32" className="easy-composer__rhythm-symbol" aria-hidden="true" focusable="false">
@@ -102,7 +110,7 @@ function yForPitch(pitch: number, clef: ComposerClef) {
 }
 
 export function EasyComposerSurface({
-  events, clef, meter, tempo, instrument, pitchIndex, octaveShift, accidental, duration, selectedEventIndex,
+  events, clef, meter, tempo, instrument, pitchIndex, octaveShift, accidental, duration, isRest, selectedEventIndex,
   noteResults, playbackBeat, performanceMode, countingIn, countInBeat, feedback, micIssue, isEditing, playing, t, onPitchIndexChange, onOctaveShiftChange,
   onAccidentalChange, onDurationChange, onMeterChange, onTempoChange, onAddNote,
   onInstrumentChange, onNewNote, onSelectEvent, onRemoveSelected, onRemoveLast, onPlay, onPerformancePlay, onExitPerformance,
@@ -311,7 +319,7 @@ export function EasyComposerSurface({
             ref={scrollerRef}
             tabIndex={performanceMode ? -1 : 0}
             role="group"
-            aria-label={tr(t, performanceMode ? "easyComposerTitle" : "easyComposerTapStaff")}
+            aria-label={tr(t, performanceMode ? "easyComposerTitle" : isRest ? "easyComposerTapStaffForRest" : "easyComposerTapStaff")}
             onKeyDown={(keyEvent) => {
               if (performanceMode || keyEvent.target !== keyEvent.currentTarget) return;
               if (keyEvent.key === "Enter" || keyEvent.key === " ") {
@@ -362,8 +370,9 @@ export function EasyComposerSurface({
                 );
               })}
               {placements.map(({ event, index, startBeat }) => {
+                const restEvent = event.duration === "quarterRest";
                 const x = FIRST_BEAT_X + (startBeat + BEATS[event.duration] / 2) * beatWidth;
-                const y = yForPitch(event.pitch, clef);
+                const y = restEvent ? STAFF_MIDDLE : yForPitch(event.pitch, clef);
                 const selected = !playing && selectedEventIndex === index;
                 const stemUp = eighthBeams.directions.get(index) ?? y > STAFF_MIDDLE;
                 const stemX = stemUp ? x + 8 : x - 8;
@@ -375,13 +384,16 @@ export function EasyComposerSurface({
                   y > STAFF_BOTTOM ? STAFF_BOTTOM + (i + 1) * STAFF_STEP_PX * 2 : STAFF_TOP - (i + 1) * STAFF_STEP_PX * 2,
                 );
                 const result = noteResults[index];
+                const eventLabel = restEvent
+                  ? tr(t, "quarterRest")
+                  : `${noteName(event.pitch, event.accidental)}, ${tr(t, event.accidental ?? "natural")}, ${tr(t, event.duration)}`;
                 return (
                   <g
                     key={index}
                     className={`easy-composer__note${selected ? " selected" : ""}`}
                     role={performanceMode ? undefined : "button"}
                     tabIndex={performanceMode ? -1 : 0}
-                    aria-label={`${tr(t, "slot", { number: index + 1 })}, ${noteName(event.pitch, event.accidental)}, ${tr(t, event.accidental ?? "natural")}, ${tr(t, event.duration)}${result ? `, ${tr(t, result === "correct" ? "echoInTune" : "echoWrongNote")}` : ""}`}
+                    aria-label={`${tr(t, "slot", { number: index + 1 })}, ${eventLabel}${result ? `, ${tr(t, result === "correct" ? "echoInTune" : "echoWrongNote")}` : ""}`}
                     aria-pressed={performanceMode ? undefined : selected}
                     data-testid={`easy-composer-note-${index}`}
                     onClick={performanceMode ? undefined : (clickEvent) => {
@@ -396,8 +408,8 @@ export function EasyComposerSurface({
                         }
                       }}
                   >
-                    {ledgerYs.map((ledgerY, i) => <line key={i} className="easy-composer__ledger" x1={x - 14} y1={ledgerY} x2={x + 14} y2={ledgerY} />)}
-                    {!performanceMode && !playing && <text x={x} y={Math.max(19, y - 14)} textAnchor="middle" className="easy-composer__note-label">{noteName(event.pitch, event.accidental)}</text>}
+                    {!restEvent && ledgerYs.map((ledgerY, i) => <line key={i} className="easy-composer__ledger" x1={x - 14} y1={ledgerY} x2={x + 14} y2={ledgerY} />)}
+                    {!restEvent && !performanceMode && !playing && <text x={x} y={Math.max(19, y - 14)} textAnchor="middle" className="easy-composer__note-label">{noteName(event.pitch, event.accidental)}</text>}
                     {result && <text
                       x={x}
                       y="43"
@@ -407,20 +419,24 @@ export function EasyComposerSurface({
                       data-result={result}
                       data-testid={`easy-composer-note-result-${index}`}
                     >{result === "correct" ? "✓" : "×"}</text>}
-                    {event.accidental && event.accidental !== "natural" && <text x={x - 17} y={y + 5} textAnchor="middle" className="easy-composer__accidental">{event.accidental === "sharp" ? "♯" : "♭"}</text>}
-                    <ellipse
-                      cx={x}
-                      cy={y}
-                      rx="9.5"
-                      ry="6.5"
-                      transform={`rotate(-18 ${x} ${y})`}
-                      className={`easy-composer__note-head${event.duration === "half" || event.duration === "dottedHalf" ? " easy-composer__note-head--open" : " easy-composer__note-head--filled"}`}
-                    />
-                    {event.duration === "dottedHalf" && <circle cx={x + 16} cy={y - 2} r="2.2" className="easy-composer__note-dot" />}
-                    <line className="easy-composer__note-stem" x1={stemX} y1={y} x2={stemX} y2={stemEndY} />
-                    {event.duration === "eighth" && !eighthBeams.directions.has(index) && <path className="easy-composer__flag" d={stemUp
-                      ? `M ${stemX} ${stemEndY} C ${stemX + 14} ${stemEndY + 5}, ${stemX + 17} ${stemEndY + 15}, ${stemX + 4} ${stemEndY + 23} C ${stemX + 10} ${stemEndY + 13}, ${stemX + 5} ${stemEndY + 8}, ${stemX} ${stemEndY + 7} Z`
-                      : `M ${stemX} ${stemEndY} C ${stemX + 14} ${stemEndY - 5}, ${stemX + 17} ${stemEndY - 15}, ${stemX + 4} ${stemEndY - 23} C ${stemX + 10} ${stemEndY - 13}, ${stemX + 5} ${stemEndY - 8}, ${stemX} ${stemEndY - 7} Z`} />}
+                    {restEvent ? (
+                      <path className="easy-composer__rest-symbol" d={`M ${x + 6} ${y - 29} L ${x - 3} ${y - 18} L ${x + 4} ${y - 11} L ${x - 4} ${y} L ${x + 4} ${y + 8} C ${x + 10} ${y + 12} ${x + 7} ${y + 20} ${x + 1} ${y + 24}`} />
+                    ) : <>
+                      {event.accidental && event.accidental !== "natural" && <text x={x - 17} y={y + 5} textAnchor="middle" className="easy-composer__accidental">{event.accidental === "sharp" ? "♯" : "♭"}</text>}
+                      <ellipse
+                        cx={x}
+                        cy={y}
+                        rx="9.5"
+                        ry="6.5"
+                        transform={`rotate(-18 ${x} ${y})`}
+                        className={`easy-composer__note-head${event.duration === "half" || event.duration === "dottedHalf" ? " easy-composer__note-head--open" : " easy-composer__note-head--filled"}`}
+                      />
+                      {event.duration === "dottedHalf" && <circle cx={x + 16} cy={y - 2} r="2.2" className="easy-composer__note-dot" />}
+                      <line className="easy-composer__note-stem" x1={stemX} y1={y} x2={stemX} y2={stemEndY} />
+                      {event.duration === "eighth" && !eighthBeams.directions.has(index) && <path className="easy-composer__flag" d={stemUp
+                        ? `M ${stemX} ${stemEndY} C ${stemX + 14} ${stemEndY + 5}, ${stemX + 17} ${stemEndY + 15}, ${stemX + 4} ${stemEndY + 23} C ${stemX + 10} ${stemEndY + 13}, ${stemX + 5} ${stemEndY + 8}, ${stemX} ${stemEndY + 7} Z`
+                        : `M ${stemX} ${stemEndY} C ${stemX + 14} ${stemEndY - 5}, ${stemX + 17} ${stemEndY - 15}, ${stemX + 4} ${stemEndY - 23} C ${stemX + 10} ${stemEndY - 13}, ${stemX + 5} ${stemEndY - 8}, ${stemX} ${stemEndY - 7} Z`} />}
+                    </>}
                   </g>
                 );
               })}
@@ -452,7 +468,9 @@ export function EasyComposerSurface({
 
         {!performanceMode && <div className="easy-composer__mode-strip" data-testid="easy-composer-mode">
           <span className={`easy-composer__mode-dot${isEditing ? " is-editing" : ""}`} />
-          <span>{isEditing ? tr(t, "easyComposerEditingNote", { number: (selectedEventIndex ?? 0) + 1 }) : tr(t, "easyComposerSelectPitch")}</span>
+          <span>{isEditing
+            ? tr(t, isRest ? "easyComposerEditingRest" : "easyComposerEditingNote", { number: (selectedEventIndex ?? 0) + 1 })
+            : tr(t, isRest ? "easyComposerTapStaffForRest" : "easyComposerSelectPitch")}</span>
           {isEditing && <button type="button" className="easy-composer__new-note" data-testid="easy-composer-new-note" onClick={onNewNote}><RotateCcw size={15} />{tr(t, "easyComposerNewNote")}</button>}
         </div>}
 
@@ -460,18 +478,18 @@ export function EasyComposerSurface({
           <section className="easy-composer__control-panel easy-composer__pitch-panel" aria-label={tr(t, "easyComposerSelectPitch")}>
             <div className="easy-composer__panel-heading">
               <h2 className="easy-composer__control-title"><Music2 size={17} />{tr(t, "easyComposerSelectPitch")}</h2>
-              <span className="easy-composer__note-preview" data-testid="easy-composer-pitch-preview">{noteName(pitchValue, accidental)}</span>
+              <span className="easy-composer__note-preview" data-testid="easy-composer-pitch-preview">{isRest ? tr(t, "quarterRest") : noteName(pitchValue, accidental)}</span>
             </div>
             <div className="easy-composer__solfege-row" role="group" aria-label={tr(t, "easyComposerSelectPitch")}>
               {PITCHES.map((pitch, index) => (
-                <button key={pitch} type="button" className="easy-composer__solfege" aria-label={pitch} aria-pressed={pitchIndex === index} data-testid={`easy-composer-pitch-${index}`} onClick={() => onPitchIndexChange(index)}>{pitch}</button>
+                  <button key={pitch} type="button" className="easy-composer__solfege" aria-label={pitch} aria-pressed={pitchIndex === index} disabled={isRest} data-testid={`easy-composer-pitch-${index}`} onClick={() => onPitchIndexChange(index)}>{pitch}</button>
               ))}
             </div>
             <div className="easy-composer__pitch-setting">
               <span className="easy-composer__setting-label">{tr(t, "accidental")}</span>
               <div className="easy-composer__pitch-row easy-composer__accidentals" role="group" aria-label={tr(t, "accidental")}>
                 {(["natural", "sharp", "flat"] as EasyComposerAccidental[]).map((value) => (
-                  <button key={value} type="button" className="easy-composer__pitch-choice" aria-label={tr(t, value)} title={tr(t, value)} aria-pressed={accidental === value} data-testid={`easy-composer-accidental-${value}`} onClick={() => onAccidentalChange(value)}><span aria-hidden="true">{value === "natural" ? "♮" : value === "sharp" ? "♯" : "♭"}</span></button>
+                  <button key={value} type="button" className="easy-composer__pitch-choice" aria-label={tr(t, value)} title={tr(t, value)} aria-pressed={accidental === value} disabled={isRest} data-testid={`easy-composer-accidental-${value}`} onClick={() => onAccidentalChange(value)}><span aria-hidden="true">{value === "natural" ? "♮" : value === "sharp" ? "♯" : "♭"}</span></button>
                 ))}
               </div>
             </div>
@@ -481,7 +499,7 @@ export function EasyComposerSurface({
             <section className="easy-composer__control-panel" aria-label={tr(t, "easyComposerChooseRhythm")}>
               <h2 className="easy-composer__control-title"><Music size={17} />{tr(t, "easyComposerChooseRhythm")}</h2>
               <div className="easy-composer__duration-row" role="group" aria-label={tr(t, "easyComposerChooseRhythm")}>
-                {(["eighth", "quarter", "half", "dottedHalf"] as EasyComposerDuration[]).map((value) => (
+                {(["eighth", "quarter", "half", "dottedHalf", "quarterRest"] as EasyComposerDuration[]).map((value) => (
                   <button key={value} type="button" className="easy-composer__choice" aria-label={tr(t, value)} aria-pressed={duration === value} data-testid={`easy-composer-duration-${value}`} onClick={() => onDurationChange(value)}>
                     <RhythmSymbol duration={value} />
                     <span>{tr(t, value)}</span>
@@ -496,7 +514,7 @@ export function EasyComposerSurface({
                     { value: 0, key: "easyComposerWrittenOctave" },
                     { value: 1, key: "easyComposerHigherOctave" },
                   ] as { value: EasyComposerOctaveShift; key: string }[]).map(({ value, key }) => (
-                    <button key={value} type="button" className="easy-composer__pitch-choice" aria-label={tr(t, key)} aria-pressed={octaveShift === value} data-testid={`easy-composer-octave-${value}`} onClick={() => onOctaveShiftChange(value)}>{tr(t, key)}</button>
+                    <button key={value} type="button" className="easy-composer__pitch-choice" aria-label={tr(t, key)} aria-pressed={octaveShift === value} disabled={isRest} data-testid={`easy-composer-octave-${value}`} onClick={() => onOctaveShiftChange(value)}>{tr(t, key)}</button>
                   ))}
                 </div>
               </div>

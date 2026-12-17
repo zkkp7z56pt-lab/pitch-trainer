@@ -141,6 +141,7 @@
 .easy-composer__note-head--open { fill: var(--ec-paper); }
 .easy-composer__note-stem { fill: none; stroke: #26745d; stroke-width: 2.4; stroke-linecap: round; }
 .easy-composer__note-dot { fill: #26745d; }
+.easy-composer__rest-symbol { fill: none; stroke: #26745d; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
 .easy-composer__flag { fill: #26745d; stroke: #26745d; stroke-width: .8; stroke-linejoin: round; }
 .easy-composer__beam { stroke: #26745d; stroke-width: 7; stroke-linecap: butt; }
 .easy-composer__ledger { stroke: #91aaa0; stroke-width: 1.6; }
@@ -180,6 +181,7 @@
 }
 .easy-composer__solfege:hover { transform: translateY(-2px); border-color: #9fc7ae; }
 .easy-composer__solfege[aria-pressed="true"] { border-color: #34795f; color: #fff; background: #34795f; }
+.easy-composer__solfege:disabled, .easy-composer__pitch-choice:disabled { cursor: not-allowed; opacity: .45; }
 .easy-composer__pitch-setting { display: grid; gap: 5px; margin-top: 12px; }
 .easy-composer__setting-label { color: #59736a; font-size: 10px; font-weight: 900; }
 .easy-composer__duration-row, .easy-composer__meter-row, .easy-composer__pitch-row { display: flex; flex-wrap: wrap; gap: 7px; }
