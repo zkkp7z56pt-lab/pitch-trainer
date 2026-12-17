@@ -239,6 +239,14 @@
   .easy-composer__solfege-row { gap: 4px; }
   .easy-composer__solfege { min-height: 45px; font-size: 13px; }
   .easy-composer__pitch-choice { padding-inline: 5px; font-size: 9px; }
+  .easy-composer__duration-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .easy-composer__duration-row .easy-composer__choice {
+    width: 100%; min-height: 50px; flex: initial; justify-content: flex-start; gap: 8px; padding: 7px 10px;
+  }
+  .easy-composer__duration-row .easy-composer__choice > span:last-child {
+    min-width: 0; text-align: left; line-height: 1.2;
+  }
+  .easy-composer__duration-row .easy-composer__rhythm-symbol { width: 36px; }
   .easy-composer__action { font-size: 9px; padding-inline: 6px; }
   .easy-composer__mic-issue { left: 58px; max-width: calc(50vw - 75px); font-size: 9px; }
 }
